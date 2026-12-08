@@ -19,6 +19,8 @@ jobs:
           bun-version: 1.4.2
       - run: bun install --frozen-lockfile
       - run: bunx tsc --noEmit -p .
+      - run: bunx tsc --noEmit -p playground
+      - run: bun playground/build.ts
       - run: bun run test
 
   # The install Benchmars and other users make: the packed package in an empty

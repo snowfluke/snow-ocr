@@ -21,6 +21,8 @@ const browserModules: BunPlugin = {
     build.onResolve({ filter: /^@napi-rs\/canvas$/ }, () => to(path.join(here, "browser/canvas.ts")));
     build.onResolve({ filter: /^ppu-paddle-ocr$/ }, () => to(require.resolve("ppu-paddle-ocr/web", { paths: [root] })));
     build.onResolve({ filter: /^ppu-indra-ocr$/ }, () => to(require.resolve("ppu-indra-ocr/web", { paths: [root] })));
+    // The playground runs ONNX Runtime on the CPU only. The default bundle also carries WebGPU and loads a 28 MiB .jsep.wasm, over Cloudflare's 25 MiB asset limit; the CPU bundle loads the 14 MiB .wasm.
+    build.onResolve({ filter: /^onnxruntime-web$/ }, () => to(require.resolve("onnxruntime-web/wasm", { paths: [root] })));
     build.onResolve({ filter: /model-files\.ts$/ }, (args) => (args.importer.includes(`${path.sep}src${path.sep}`) ? to(path.join(here, "browser/model-files.ts")) : undefined));
   },
 };
@@ -49,7 +51,7 @@ for (const [entry, extra] of [["worker.ts", [browserModules]], ["app.ts", []]] a
 
 const ort = path.join(root, "node_modules/onnxruntime-web/dist");
 await mkdir(path.join(dist, "ort"));
-for (const f of ["ort-wasm-simd-threaded.wasm", "ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.jsep.wasm", "ort-wasm-simd-threaded.jsep.mjs"]) await cp(path.join(ort, f), path.join(dist, "ort", f));
+for (const f of ["ort-wasm-simd-threaded.wasm", "ort-wasm-simd-threaded.mjs"]) await cp(path.join(ort, f), path.join(dist, "ort", f));
 for (const f of ["index.html", "app.css", "favicon.svg", "_headers"]) await cp(path.join(here, f), path.join(dist, f));
 const katex = path.join(root, "node_modules/katex/dist");
 await mkdir(path.join(dist, "katex"));

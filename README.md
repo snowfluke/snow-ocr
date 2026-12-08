@@ -27,7 +27,8 @@ Other page sets, which no rule was tuned on:
 | Set | snow-ocr | Without fusion or flattening |
 |---|---|---|
 | 175 other English OmniDocBench pages | 0.9418 | Paddle 0.8888, Indra 0.8634 |
-| 130 DocUNet document photos (cropped to the page), against snow-ocr's reading of the flat scans | 0.8373 | 0.5395 without flattening |
+| 130 DocUNet document photos (cropped to the page), against snow-ocr's reading of the flat scans | 0.8376 | 0.5395 without flattening |
+| The same photos taken sideways (126 portrait photos turned a quarter) | 0.8256 | 0.4542 without flattening |
 
 ## Install
 

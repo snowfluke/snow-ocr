@@ -1,4 +1,4 @@
-# snow-ocr
+# <img src="assets/logo.svg" width="40" height="40" alt=""> snow-ocr
 
 [![npm version](https://img.shields.io/npm/v/snow-ocr)](https://www.npmjs.com/package/snow-ocr) [![npm downloads](https://img.shields.io/npm/dw/snow-ocr)](https://www.npmjs.com/package/snow-ocr) [![CI](https://github.com/snowfluke/snow-ocr/actions/workflows/ci.yml/badge.svg)](https://github.com/snowfluke/snow-ocr/actions/workflows/ci.yml) [![Docker image](https://img.shields.io/badge/ghcr.io-snow--ocr-blue?logo=docker)](https://github.com/snowfluke/snow-ocr/pkgs/container/snow-ocr) [![License: Apache-2.0](https://img.shields.io/npm/l/snow-ocr)](./LICENSE)
 
@@ -113,6 +113,19 @@ Settings: `PORT` (8080), `SNOW_OCR_MODE` (`document` or `quick`), `SNOW_OCR_WORK
 |---|---|---|
 | `latest`, `<version>` | `linux/amd64`, `linux/arm64` | CPU only |
 | `cuda`, `<version>-cuda` | `linux/amd64` | Uses the GPU with `--gpus all`, and the CPU without it. 6.5 GB, with CUDA 13 and cuDNN 9 |
+
+## Playground
+
+The playground reads files with snow-ocr in your browser, and your file stays on your computer. Only the models download: 35 MB for quick mode when the page opens, then 253 MB for document mode in the background. You can pause or cancel the second download.
+
+To run the playground on your computer:
+
+```bash
+bun install
+bun run playground
+```
+
+Then open http://localhost:5173. Point at a block of the Markdown to see its region on the page.
 
 ## Benchmark guide
 

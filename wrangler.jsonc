@@ -1,0 +1,8 @@
+{
+  // The playground on Cloudflare Workers static assets: `bun run playground:build`
+  // writes playground/dist, and `bunx wrangler deploy` uploads only that.
+  // playground/_headers sets COOP and COEP, so ONNX Runtime Web can use threads.
+  "name": "snow-ocr",
+  "compatibility_date": "2026-12-08",
+  "assets": { "directory": "./playground/dist" }
+}

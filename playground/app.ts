@@ -53,8 +53,10 @@ const ui = {
   pageNote: $<HTMLParagraphElement>("page-note"),
   tabPreview: $<HTMLButtonElement>("tab-preview"),
   tabRaw: $<HTMLButtonElement>("tab-raw"),
+  tabJson: $<HTMLButtonElement>("tab-json"),
   preview: $<HTMLElement>("preview"),
   raw: $<HTMLPreElement>("raw"),
+  json: $<HTMLPreElement>("json"),
   copy: $<HTMLButtonElement>("copy"),
   download: $<HTMLButtonElement>("download"),
   firstNote: $<HTMLParagraphElement>("first-note"),
@@ -94,6 +96,8 @@ const blockElements = new Map<string, HTMLElement>();
 const worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
 const mode = (): ReadMode => (ui.modes.querySelector("input:checked") as HTMLInputElement).value as ReadMode;
 const markdown = () => pages.map((p) => p.markdown).join("\n\n---\n\n");
+/** The pages as the library returns them: one array, as `ocrDocument()` gives. */
+const pagesJson = () => JSON.stringify(pages.map((p) => p.page), null, 2);
 
 ui.firstNote.textContent = "Choose a file or drop one on this page, and its Markdown appears here.";
 const post = (m: ToWorker, transfer: Transferable[] = []) => worker.postMessage(m, transfer);
@@ -224,7 +228,7 @@ function showPage(index: number): void {
 /** Shows page `index` and moves the Markdown to it, so the two panes show one page. */
 function goToPage(index: number): void {
   showPage(index);
-  const panel = ui.raw.hidden ? ui.preview : ui.raw;
+  const panel = tabPanel(openTab);
   const target = panel.querySelector(`[data-page="${index}"]`);
   const pane = panel.parentElement!;
   // Scrolls only the Markdown pane; scrollIntoView would move the window too.
@@ -336,6 +340,7 @@ async function handle(m: FromWorker): Promise<void> {
       pageUrls[view.index] = await pageUrl(view);
       pages[view.index] = view;
       appendPreview(view, pagesTotal);
+      ui.json.textContent = pagesJson();
       // Redraws the shown page and the pager's count.
       showPage(current);
       ui.copy.disabled = ui.download.disabled = false;
@@ -383,6 +388,7 @@ function clearOutput(): void {
   note.textContent = "snow-ocr is reading the page, and its Markdown appears here.";
   ui.preview.replaceChildren(note);
   ui.raw.replaceChildren();
+  ui.json.replaceChildren();
   ui.copy.disabled = ui.download.disabled = true;
   ui.pageNote.hidden = true;
 }
@@ -503,34 +509,43 @@ ui.svg.addEventListener("click", (e) => {
   if (key) blockElements.get(key)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
 });
 
-function selectTab(raw: boolean): void {
-  ui.tabPreview.setAttribute("aria-selected", String(!raw));
-  ui.tabRaw.setAttribute("aria-selected", String(raw));
-  ui.tabPreview.tabIndex = raw ? -1 : 0;
-  ui.tabRaw.tabIndex = raw ? 0 : -1;
-  ui.preview.hidden = raw;
-  ui.raw.hidden = !raw;
+type Tab = "preview" | "raw" | "json";
+const TABS: readonly Tab[] = ["preview", "raw", "json"];
+let openTab: Tab = "preview";
+const tabButton = (t: Tab) => ({ preview: ui.tabPreview, raw: ui.tabRaw, json: ui.tabJson })[t];
+const tabPanel = (t: Tab): HTMLElement => ({ preview: ui.preview, raw: ui.raw, json: ui.json })[t];
+
+function selectTab(tab: Tab): void {
+  openTab = tab;
+  for (const t of TABS) {
+    tabButton(t).setAttribute("aria-selected", String(t === tab));
+    tabButton(t).tabIndex = t === tab ? 0 : -1;
+    tabPanel(t).hidden = t !== tab;
+  }
 }
-ui.tabPreview.addEventListener("click", () => selectTab(false));
-ui.tabRaw.addEventListener("click", () => selectTab(true));
-for (const tab of [ui.tabPreview, ui.tabRaw]) {
-  tab.addEventListener("keydown", (e) => {
+for (const tab of TABS) {
+  tabButton(tab).addEventListener("click", () => selectTab(tab));
+  tabButton(tab).addEventListener("keydown", (e) => {
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-    const raw = tab === ui.tabPreview;
-    selectTab(raw);
-    (raw ? ui.tabRaw : ui.tabPreview).focus();
+    const next = TABS[(TABS.indexOf(tab) + (e.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length]!;
+    selectTab(next);
+    tabButton(next).focus();
   });
 }
 
+/** What Copy and Download take: the JSON in the JSON tab, the Markdown in the others. */
+const output = () => (openTab === "json" ? { text: pagesJson(), type: "application/json", extension: "json" } : { text: markdown(), type: "text/markdown", extension: "md" });
+
 ui.copy.addEventListener("click", async () => {
-  await navigator.clipboard.writeText(markdown());
+  await navigator.clipboard.writeText(output().text);
   ui.copy.textContent = "Copied";
   setTimeout(() => (ui.copy.textContent = "Copy"), 1800);
 });
 ui.download.addEventListener("click", () => {
+  const { text, type, extension } = output();
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([markdown()], { type: "text/markdown" }));
-  a.download = `${(source?.name ?? "page").replace(EXTENSION, "")}.md`;
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = `${(source?.name ?? "page").replace(EXTENSION, "")}.${extension}`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 });

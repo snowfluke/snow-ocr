@@ -5,6 +5,8 @@ export type ReadMode = "document" | "quick";
 export type FileKind = "image" | "pdf";
 
 /** One block snow-ocr found, in the pixels of the page it read. */
+import type { Page } from "../src/page/types.ts";
+
 export type BlockView = {
   kind: "heading" | "text" | "table" | "formula" | "code" | "figure";
   box: { x0: number; y0: number; x1: number; y1: number };
@@ -18,6 +20,8 @@ export type BlockView = {
 
 export type PageView = {
   index: number;
+  /** The page as snow-ocr's library returns it, for the JSON tab. */
+  page: Page;
   markdown: string;
   blocks: BlockView[];
   /** Size of the page the boxes refer to. */

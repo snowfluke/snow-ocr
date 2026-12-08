@@ -101,7 +101,7 @@ function viewOf(page: Page, index: number, frame: { width: number; height: numbe
   // A PDF page's size is rounded on one side and not on the other, so it may differ by a pixel.
   const sameSize = Math.abs(page.width - frame.width) <= 2 && Math.abs(page.height - frame.height) <= 2;
   const boxesFitImage = page.rotation === 0 && page.timings.flatten === undefined && sameSize;
-  return { index, markdown: page.markdown, blocks, width: page.width, height: page.height, boxesFitImage, image, seconds };
+  return { index, page, markdown: page.markdown, blocks, width: page.width, height: page.height, boxesFitImage, image, seconds };
 }
 
 async function imageCanvas(bytes: ArrayBuffer) {

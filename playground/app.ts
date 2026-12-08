@@ -23,8 +23,10 @@ declare const QUICK_MB: number;
  */
 type ModelState = "waiting" | "held" | "downloading" | "paused" | "ready" | "cancelled" | "failed";
 const NAME: Record<ReadMode, string> = { quick: "quick mode", document: "document mode" };
-const SAMPLE_URL = "./sample-page.png";
 const SVG_NS = "http://www.w3.org/2000/svg";
+const BOXES_NOTE = "snow-ocr turned, straightened or flattened this page before it read it, so its regions are not drawn on the original.";
+/** Page widths as multiples of the pane's width; 1 fits the page in the pane. */
+const ZOOMS = [1, 1.5, 2, 3] as const;
 const IMAGE_NAME = /\.(png|jpe?g|webp)$/i;
 const EXTENSION = /\.[^.]+$/;
 
@@ -33,11 +35,16 @@ const ui = {
   modes: $<HTMLFieldSetElement>("modes"),
   choose: $<HTMLLabelElement>("choose"),
   file: $<HTMLInputElement>("file"),
+  convert: $<HTMLButtonElement>("convert"),
+  samples: [...document.querySelectorAll<HTMLButtonElement>("[data-sample]")],
   status: $<HTMLDivElement>("status"),
   statusText: $<HTMLSpanElement>("status-text"),
   progress: $<HTMLProgressElement>("progress"),
   retry: $<HTMLButtonElement>("retry"),
-  pageHead: $<HTMLDivElement>("page-head"),
+  pager: $<HTMLDivElement>("pager"),
+  zoomIn: $<HTMLButtonElement>("zoom-in"),
+  zoomOut: $<HTMLButtonElement>("zoom-out"),
+  zoomLevel: $<HTMLSpanElement>("zoom-level"),
   prev: $<HTMLButtonElement>("prev"),
   next: $<HTMLButtonElement>("next"),
   pageCount: $<HTMLSpanElement>("page-count"),
@@ -64,8 +71,17 @@ type Source = { name: string; kind: FileKind; bytes: ArrayBuffer; imageUrl: stri
 type Shown = { width: number; height: number; url: string; view: PageView | null };
 
 let source: Source | null = null;
+/** The file of the reading on screen, so a new Convert of it keeps that reading until the new one starts. */
+let lastRead: Source | null = null;
 let readId = 0;
+/** True while a read runs; a read still waiting for its models leaves the controls free. */
 let busy = false;
+/** The read waiting for its mode's models, so a new choice can drop it. */
+let waitingRead: number | null = null;
+/** Started by a read and stopped by its end: the elapsed seconds in the status line. */
+let ticker: ReturnType<typeof setInterval> | null = null;
+let readingLabel = "";
+let readingSince = 0;
 let pages: PageView[] = [];
 let pageUrls: string[] = [];
 let current = 0;
@@ -136,12 +152,12 @@ ui.modelsPause.addEventListener("click", () => {
 ui.modelsCancel.addEventListener("click", () => post({ type: "downloads", action: "cancel" }));
 ui.modelsStart.addEventListener("click", () => prepare(models.quick.state === "ready" ? "document" : "quick"));
 
-function setStatus(text: string, opts: { progress?: number; failed?: boolean } = {}): void {
+/** `progress: null` shows a moving bar: work runs, with no known end. */
+function setStatus(text: string, opts: { progress?: null; failed?: boolean } = {}): void {
   ui.status.hidden = false;
   ui.status.classList.toggle("failed", !!opts.failed);
   ui.statusText.textContent = text;
   ui.progress.hidden = opts.progress === undefined;
-  if (opts.progress !== undefined) ui.progress.value = Math.min(1, opts.progress);
   ui.retry.hidden = !opts.failed;
 }
 
@@ -150,6 +166,14 @@ function setBusy(on: boolean): void {
   for (const input of ui.modes.querySelectorAll("input")) input.disabled = on;
   ui.file.disabled = on;
   ui.choose.setAttribute("aria-disabled", String(on));
+  for (const b of ui.samples) b.disabled = on;
+  ui.convert.disabled = on || !source;
+}
+
+/** The status before a read: what Convert will do. */
+function showReady(): void {
+  if (!source || busy || waitingRead !== null) return;
+  setStatus(`Convert reads ${source.name} in ${NAME[mode()]}.`);
 }
 
 /** Draws the page and, when they fit it, snow-ocr's block regions. */
@@ -165,6 +189,7 @@ function drawPage(shown: Shown): void {
   image.setAttribute("height", String(shown.height));
   ui.svg.append(image);
   const view = shown.view;
+  if (view) ui.pageNote.textContent = BOXES_NOTE;
   ui.pageNote.hidden = !view || view.boxesFitImage;
   if (!view?.boxesFitImage) return;
   view.blocks.forEach((b, i) => {
@@ -184,7 +209,7 @@ function showPage(index: number): void {
   if (!view) return;
   current = index;
   drawPage({ width: view.width, height: view.height, url: pageUrls[index]!, view });
-  ui.pageHead.hidden = source?.kind !== "pdf";
+  ui.pager.hidden = source?.kind !== "pdf";
   ui.pageCount.textContent = `Page ${index + 1} of ${pagesTotal ?? pages.length}`;
   ui.prev.disabled = index === 0;
   ui.next.disabled = index >= pages.length - 1;
@@ -211,6 +236,8 @@ function light(key: string | null): void {
 }
 
 function appendPreview(view: PageView, total: number | null): void {
+  // The waiting line goes when the first page arrives.
+  ui.preview.querySelector(":scope > .note")?.remove();
   if (total !== 1) {
     const label = document.createElement("p");
     label.className = "page-label";
@@ -267,7 +294,6 @@ async function handle(m: FromWorker): Promise<void> {
       models[m.mode].state = "ready";
       if (m.mode === "quick") {
         // The first view is the sample page beside its reading.
-        if (!source) void readSample();
         // A browser in data-saver mode starts the larger download only when asked.
         if (models.document.state === "waiting" && !saveData()) prepare("document");
         else if (models.document.state === "waiting") models.document.state = "held";
@@ -280,11 +306,20 @@ async function handle(m: FromWorker): Promise<void> {
       drawModels();
       return;
     case "loading":
-      setStatus(models[mode()].state === "ready" ? "Opening the models" : `Waiting for the ${NAME[mode()]} models`);
+      if (models[mode()].state === "ready") return setStatus("Opening the models", { progress: null });
+      // The visitor can still switch back or choose another file while this read waits.
+      waitingRead = m.id;
+      setBusy(false);
+      setStatus(`${NAME[mode()][0]!.toUpperCase()}${NAME[mode()].slice(1)} reads this file when its models finish downloading.`);
       return;
     case "reading":
+      if (waitingRead === m.id) {
+        waitingRead = null;
+        setBusy(true);
+      }
+      if (clearOnStart) clearOutput();
       pagesTotal = m.pages;
-      setStatus(m.pages > 1 ? `Reading page ${m.page} of ${m.pages}` : "Reading the page");
+      startTicker(m.pages > 1 ? `Reading page ${m.page} of ${m.pages}` : "Reading the page");
       return;
     case "page": {
       const view: PageView = m;
@@ -297,10 +332,13 @@ async function handle(m: FromWorker): Promise<void> {
       return;
     }
     case "done":
+      stopTicker();
       setBusy(false);
       setStatus(pages.length > 1 ? `Read ${pages.length} pages in ${m.seconds.toFixed(1)} s` : `Read the page in ${m.seconds.toFixed(1)} s`);
       return;
     case "failed":
+      stopTicker();
+      waitingRead = null;
       setBusy(false);
       setStatus(`The read stopped: ${m.message}`, { failed: true });
       return;
@@ -319,29 +357,59 @@ function kindOf(name: string, type: string, bytes: ArrayBuffer): FileKind | null
   return null;
 }
 
-function read(): void {
-  if (!source || busy) return;
-  readId++;
-  for (const url of pageUrls) if (url !== source.imageUrl) URL.revokeObjectURL(url);
+/** True when the shown reading is of another file, so it goes now, not when the new reading starts. */
+let clearOnStart = false;
+
+function clearOutput(): void {
+  clearOnStart = false;
+  for (const url of pageUrls) if (url !== source?.imageUrl) URL.revokeObjectURL(url);
   pages = [];
   pageUrls = [];
   current = 0;
   pagesTotal = null;
   blockElements.clear();
-  const wanted = models[mode()];
-  if (wanted.state === "cancelled" || wanted.state === "failed" || wanted.state === "held") prepare(mode());
-  if (wanted.state === "paused") ui.modelsPause.click();
-  ui.preview.replaceChildren();
+  const note = document.createElement("p");
+  note.className = "note";
+  note.textContent = "snow-ocr is reading the page, and its Markdown appears here.";
+  ui.preview.replaceChildren(note);
   ui.raw.replaceChildren();
   ui.copy.disabled = ui.download.disabled = true;
   ui.pageNote.hidden = true;
+}
+
+function startTicker(label: string): void {
+  readingLabel = label;
+  if (!ticker) {
+    readingSince = performance.now();
+    ticker = setInterval(() => setStatus(`${readingLabel}: ${Math.round((performance.now() - readingSince) / 1000)} s`, { progress: null }), 1000);
+  }
+  setStatus(`${readingLabel}: ${Math.round((performance.now() - readingSince) / 1000)} s`, { progress: null });
+}
+
+function stopTicker(): void {
+  if (ticker) clearInterval(ticker);
+  ticker = null;
+}
+
+/** Reads the current file; `sameFile` keeps the shown reading until the new one starts. */
+function read(sameFile = false): void {
+  if (!source || busy) return;
+  if (waitingRead !== null) post({ type: "cancel-read", id: waitingRead });
+  waitingRead = null;
+  readId++;
+  clearOnStart = sameFile;
+  if (!sameFile) clearOutput();
+  const wanted = models[mode()];
+  if (wanted.state === "cancelled" || wanted.state === "failed" || wanted.state === "held") prepare(mode());
+  if (wanted.state === "paused") ui.modelsPause.click();
   setBusy(true);
-  setStatus("Starting");
+  setStatus("Starting", { progress: null });
   const bytes = source.bytes.slice(0);
   post({ type: "read", id: readId, mode: mode(), kind: source.kind, bytes }, [bytes]);
 }
 
-async function useFile(file: File): Promise<void> {
+/** The file Convert reads; `sample` names the sample it is, if one. Choosing reads nothing. */
+async function useFile(file: File, sample: string | null = null): Promise<void> {
   if (busy) return;
   const bytes = await file.arrayBuffer();
   const kind = kindOf(file.name, file.type, bytes);
@@ -361,15 +429,13 @@ async function useFile(file: File): Promise<void> {
   } else {
     ui.svg.replaceChildren();
   }
-  ui.pageHead.hidden = true;
-  read();
-}
-
-async function showSample(): Promise<void> {
-  const img = new Image();
-  img.src = SAMPLE_URL;
-  await img.decode();
-  drawPage({ width: img.naturalWidth, height: img.naturalHeight, url: SAMPLE_URL, view: null });
+  ui.pager.hidden = true;
+  ui.pageNote.hidden = kind === "image";
+  if (kind === "pdf") ui.pageNote.textContent = "The pages show here as snow-ocr reads them.";
+  for (const b of ui.samples) b.setAttribute("aria-pressed", String(b.dataset.sample === sample));
+  lastRead = null;
+  ui.convert.disabled = busy;
+  showReady();
 }
 
 ui.file.addEventListener("change", () => {
@@ -377,13 +443,30 @@ ui.file.addEventListener("change", () => {
   if (f) void useFile(f);
   ui.file.value = "";
 });
-async function readSample(): Promise<void> {
-  const blob = await (await fetch(SAMPLE_URL)).blob();
-  await useFile(new File([blob], "sample-page.png", { type: "image/png" }));
+const SAMPLE_TYPES: Record<string, string> = { png: "image/png", jpg: "image/jpeg", pdf: "application/pdf" };
+async function useSample(name: string): Promise<void> {
+  const blob = await (await fetch(`./samples/${name}`)).blob();
+  await useFile(new File([blob], name, { type: SAMPLE_TYPES[name.split(".").pop()!] ?? blob.type }), name);
 }
+for (const b of ui.samples) b.addEventListener("click", () => void useSample(b.dataset.sample!));
+ui.convert.addEventListener("click", () => {
+  read(lastRead === source);
+  lastRead = source;
+});
 const saveData = () => (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
-ui.retry.addEventListener("click", read);
-ui.modes.addEventListener("change", read);
+ui.retry.addEventListener("click", () => read(lastRead === source));
+ui.modes.addEventListener("change", showReady);
+let zoom = 0;
+function applyZoom(): void {
+  const z = ZOOMS[zoom]!;
+  ui.pageView.classList.toggle("zoomed", z > 1);
+  ui.svg.style.width = z > 1 ? `${z * 100}%` : "";
+  ui.zoomLevel.textContent = z > 1 ? `${z * 100}%` : "Fit";
+  ui.zoomOut.disabled = zoom === 0;
+  ui.zoomIn.disabled = zoom === ZOOMS.length - 1;
+}
+ui.zoomIn.addEventListener("click", () => ((zoom = Math.min(ZOOMS.length - 1, zoom + 1)), applyZoom()));
+ui.zoomOut.addEventListener("click", () => ((zoom = Math.max(0, zoom - 1)), applyZoom()));
 ui.prev.addEventListener("click", () => goToPage(current - 1));
 ui.next.addEventListener("click", () => goToPage(current + 1));
 
@@ -457,5 +540,5 @@ window.addEventListener("drop", (e) => {
   if (f) void useFile(f);
 });
 
-void showSample();
+void useSample("sample-page.png");
 prepare("quick");

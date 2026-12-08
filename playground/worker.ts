@@ -12,6 +12,9 @@ import type { BlockView, FromWorker, PageView, ReadMode, ToWorker } from "./mess
 
 declare const MODEL_CACHE_NAME: string; // set by playground/build.ts
 
+/** Reads the page dropped while they waited for their models. */
+const dropped = new Set<number>();
+
 /** The resolution snow-ocr renders PDF pages at (src/read/pdf-reader.ts), so boxes fit the shown page. */
 const PDF_DPI = 200;
 
@@ -150,6 +153,7 @@ async function readPdfFile(m: Extract<ToWorker, { type: "read" }>, engines: Engi
 async function read(m: Extract<ToWorker, { type: "read" }>): Promise<void> {
   post({ type: "loading", id: m.id });
   const engines = await prepare(m.mode);
+  if (dropped.delete(m.id)) return;
   // The read time leaves out model loading, so it is the time a page takes.
   const t0 = performance.now();
   await (m.kind === "pdf" ? readPdfFile(m, engines) : readImage(m, engines));
@@ -160,6 +164,7 @@ self.onmessage = (event: MessageEvent<ToWorker>) => {
   const m = event.data;
   if (m.type === "prepare") void prepare(m.mode).catch(() => {}); // reported as prepare-failed
   else if (m.type === "downloads") void control.then((c) => c[m.action]());
+  else if (m.type === "cancel-read") dropped.add(m.id);
   // One read at a time: the page sends the next file after "done" or "failed".
   else read(m).catch((e: unknown) => post({ type: "failed", id: m.id, message: e instanceof Error ? e.message : String(e) }));
 };

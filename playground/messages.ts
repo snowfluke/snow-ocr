@@ -33,7 +33,9 @@ export type ToWorker =
   /** Download and open a mode's models without reading a file. */
   | { type: "prepare"; mode: ReadMode }
   | { type: "downloads"; action: "pause" | "resume" | "cancel" }
-  | { type: "read"; id: number; mode: ReadMode; kind: FileKind; bytes: ArrayBuffer };
+  | { type: "read"; id: number; mode: ReadMode; kind: FileKind; bytes: ArrayBuffer }
+  /** Drop read `id` if it still waits for its models; a read already running finishes. */
+  | { type: "cancel-read"; id: number };
 
 export type FromWorker =
   /** Bytes of one model file, for the mode whose models are being prepared. */

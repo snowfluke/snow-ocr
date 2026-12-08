@@ -55,5 +55,8 @@ const katex = path.join(root, "node_modules/katex/dist");
 await mkdir(path.join(dist, "katex"));
 await cp(path.join(katex, "katex.min.css"), path.join(dist, "katex/katex.min.css"));
 await cp(path.join(katex, "fonts"), path.join(dist, "katex/fonts"), { recursive: true });
+// The worker reads sample-page.png once when it opens document mode; the page offers all three as samples.
 await cp(path.join(root, "assets/sample-page.png"), path.join(dist, "sample-page.png"));
+await mkdir(path.join(dist, "samples"));
+for (const f of ["sample-page.png", "sample-page.pdf", "sample-photo.jpg"]) await cp(path.join(root, "assets", f), path.join(dist, "samples", f));
 console.log(`playground/dist built (model cache ${cacheName})`);

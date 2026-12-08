@@ -69,10 +69,8 @@ export class SnowOcr {
   /** Reads an image (one page) or a PDF (every page). */
   async read(input: FileInput, options: { signal?: AbortSignal } = {}): Promise<Page[]> {
     const { kind, bytes } = await fileOf(input);
-    // A PDF in document mode is shared between the workers, a run of pages to
-    // each (pdf-split.ts). Quick mode reads a PDF whole: ppu-indra-ocr's PDF
-    // reader has no page list.
-    const runs = kind === "pdf" && this.mode === "document" && this.device.maxWorkers > 1 ? pdfPageRuns(await countPdfPages(bytes), this.device.maxWorkers) : [];
+    // A PDF is shared between the workers, a run of pages to each (pdf-split.ts).
+    const runs = kind === "pdf" && this.device.maxWorkers > 1 ? pdfPageRuns(await countPdfPages(bytes), this.device.maxWorkers) : [];
     if (runs.length < 2) return this.pool.run(kind, bytes, options.signal);
     // One failed run fails the file, and the runs still waiting are cancelled.
     const stop = new AbortController();

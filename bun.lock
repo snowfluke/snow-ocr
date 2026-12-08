@@ -8,7 +8,7 @@
         "@embedpdf/pdfium": "^2.15.1",
         "@napi-rs/canvas": "^1.2.1",
         "onnxruntime-node": "1.31.1",
-        "ppu-indra-ocr": "0.3.0",
+        "ppu-indra-ocr": "0.3.1",
         "ppu-paddle-ocr": "6.10.0",
       },
       "devDependencies": {
@@ -123,7 +123,7 @@
 
     "onnxruntime-node": ["onnxruntime-node@1.31.1", "", { "dependencies": { "adm-zip": "^0.6.0", "global-agent": "^4.1.3", "onnxruntime-common": "1.31.1" }, "os": [ "linux", "win32", "darwin", ] }, "sha512-ijnSghbDHVWaQ2nDPmVccPlCHI8kH1Mx1aJ4a/qzRP16bBcVs4E3EqZQKZCkhWnbqN1tuQWxagimFtDpbPYYQw=="],
 
-    "ppu-indra-ocr": ["ppu-indra-ocr@0.3.0", "", { "dependencies": { "ppu-ocv": "^4.0.1" }, "peerDependencies": { "@embedpdf/pdfium": "^2.15.1", "@shopify/react-native-skia": ">=1.0.0", "onnxruntime-node": "^1.23.2", "onnxruntime-react-native": "^1.24.1", "onnxruntime-web": "^1.23.2" }, "optionalPeers": ["@embedpdf/pdfium", "@shopify/react-native-skia", "onnxruntime-node", "onnxruntime-react-native", "onnxruntime-web"], "bin": { "ppu-indra-ocr": "cli/index.js" } }, "sha512-5yYvFApAanAKJIy9had+C99e1CA92U8lKsCfCo1+evqJ8zxdzyKlKWXYJ6LT/LO6Zrw9cu1uCROPk9XTlhPusA=="],
+    "ppu-indra-ocr": ["ppu-indra-ocr@0.3.1", "", { "dependencies": { "ppu-ocv": "^4.0.1" }, "peerDependencies": { "@embedpdf/pdfium": "^2.15.1", "@shopify/react-native-skia": ">=1.0.0", "onnxruntime-node": "^1.23.2", "onnxruntime-react-native": "^1.24.1", "onnxruntime-web": "^1.23.2" }, "optionalPeers": ["@embedpdf/pdfium", "@shopify/react-native-skia", "onnxruntime-node", "onnxruntime-react-native", "onnxruntime-web"], "bin": { "ppu-indra-ocr": "cli/index.js" } }, "sha512-vc2vt31P4Y/Y8F5JLUrBc0GW2gUzOQ464XQo5bwnaCsOFfp9mIwtZQHTNmttNGO4d2a0mOwnQXcUXtE5JdYnNg=="],
 
     "ppu-ocria-nano": ["ppu-ocria-nano@0.1.0", "", { "dependencies": { "bidi-js": "^1.1.0", "ppu-ocv": "^4.0.1" }, "peerDependencies": { "@shopify/react-native-skia": ">=1.0.0", "onnxruntime-node": "^1.23.2", "onnxruntime-react-native": "^1.24.1", "onnxruntime-web": "^1.23.2" }, "optionalPeers": ["@shopify/react-native-skia", "onnxruntime-node", "onnxruntime-react-native", "onnxruntime-web"], "bin": { "ppu-ocria-nano": "cli/index.js" } }, "sha512-tzaS2UApagCJ8QR+1kxZHjaBo+kue6W8sDuIxvgFL3DpSHf9lexMnacX56Io1SNjHhxKCmoSz0BuoGDV2o2PFQ=="],
 

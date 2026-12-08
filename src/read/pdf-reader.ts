@@ -47,7 +47,7 @@ async function* readPdfDocument(e: Extract<Engines, { mode: "document" }>, bytes
   }
 }
 
-async function* readPdfQuick(e: Engines, bytes: Uint8Array): AsyncGenerator<Page> {
+async function* readPdfQuick(e: Engines, bytes: Uint8Array, pages: readonly number[] | undefined): AsyncGenerator<Page> {
   const pdfium = await loadPdfium();
   const doc = new PdfiumDocument(pdfium, bytes);
   let sizes: (readonly [number, number])[];
@@ -63,21 +63,15 @@ async function* readPdfQuick(e: Engines, bytes: Uint8Array): AsyncGenerator<Page
   } finally {
     doc.close();
   }
-  const pages = await convertPdf(e.indra, bytes, { pdfium, dpi: PDF_DPI });
-  for (const [i, p] of pages.entries()) {
-    if (p.source === "error") throw new Error(`PDF page ${i + 1}: ${p.note}`);
-    const [w, h] = sizes[i];
+  for (const p of await convertPdf(e.indra, bytes, { pdfium, dpi: PDF_DPI, pages })) {
+    if (p.source === "error") throw new Error(`PDF page ${p.pageNumber}: ${p.note}`);
+    const [w, h] = sizes[p.pageNumber - 1]!;
     const width = Math.round((w * PDF_DPI) / 72), height = Math.round((h * PDF_DPI) / 72);
     yield { blocks: indraBlocks(p), markdown: p.markdown ?? p.text, source: p.source === "ocr" ? "indra" : "text-layer", rotation: p.rotation, width, height, timings: p.timings };
   }
 }
 
-/**
- * The PDF's pages in order, or only `pages` (numbers from 1) in document mode.
- * Quick mode reads every page: ppu-indra-ocr's PDF reader has no page list.
- */
+/** The PDF's pages in order, or only `pages` (numbers from 1), in that order. */
 export function readPdf(e: Engines, bytes: Uint8Array, pages?: readonly number[]): AsyncGenerator<Page> {
-  if (e.mode === "document") return readPdfDocument(e, bytes, pages);
-  if (pages) throw new Error("quick mode reads a PDF whole; it takes no page list");
-  return readPdfQuick(e, bytes);
+  return e.mode === "document" ? readPdfDocument(e, bytes, pages) : readPdfQuick(e, bytes, pages);
 }

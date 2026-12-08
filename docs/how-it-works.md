@@ -74,7 +74,7 @@ GPU:
 Workers:
 
 - The pool starts a worker process only when a file waits, and stops it after 30 seconds without work.
-- A PDF in document mode is shared between the workers: the pool counts its pages and gives each worker a run of pages (two runs for each worker), then puts the pages back in order. One failed run fails the file. Quick mode reads a PDF in one worker, because ppu-indra-ocr's PDF reader has no page list.
+- A PDF is shared between the workers: the pool counts its pages and gives each worker a run of pages (two runs for each worker), then puts the pages back in order. One failed run fails the file.
 - Workers: the CPU cores divided by 2, or the memory minus 2 GB divided by 2.7 GB (2 GB in quick mode), whichever is smaller.
 - Threads: the CPU cores divided by the workers, 4 at most. On an Apple M1, one worker with 8 threads used 2.2 times the CPU of one with 4 threads, and it was slower.
 - Idle ONNX threads wait without spinning. This cut the CPU of a 4-thread worker by 24% at the same speed.

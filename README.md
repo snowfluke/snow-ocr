@@ -28,7 +28,7 @@ Other page sets, which no rule was tuned on:
 |---|---|---|
 | 175 other English OmniDocBench pages | 0.9418 | Paddle 0.8888, Indra 0.8634 |
 | 130 DocUNet document photos (cropped to the page), against snow-ocr's reading of the flat scans | 0.8376 | 0.5395 without flattening |
-| The same photos taken sideways (126 portrait photos turned a quarter) | 0.8256 | 0.4542 without flattening |
+| The same photos taken sideways (126 portrait photos turned a quarter) | 0.8358 | 0.4542 without flattening |
 
 ## Install
 
@@ -249,7 +249,6 @@ flowchart TD
 ## Limits
 
 - A landscape photo is not flattened, because ArbDR's input is portrait and landscape slides measured as bent.
-- We tested the GPU on one card: an RTX 3050 laptop GPU in WSL2, with Node.js 22, Bun, the release binary and the `:cuda` image.
 
 ## License
 

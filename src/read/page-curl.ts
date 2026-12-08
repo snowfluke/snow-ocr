@@ -8,7 +8,7 @@
 // pages are left alone, because ArbDR's input is portrait (488 x 712) and a
 // squeezed landscape slide measured as bent. A page Indra found turned a
 // quarter is measured upright: on the 126 portrait DocUNet photos turned a
-// quarter, as phone photos taken sideways, that read 0.8256 against 0.4542.
+// quarter, as phone photos taken sideways, that read 0.8358 against 0.4542.
 // Flattening such pages as given, sideways, had lost 10.8 points.
 //
 // Measured with each set read as given and after ArbDR (bench/RESULTS.md,

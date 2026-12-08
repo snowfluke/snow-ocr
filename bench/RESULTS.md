@@ -1318,5 +1318,19 @@ after the turn, both directions).
 The 0.8256 for the 126 sideways DocUNet photos (previous section) was
 measured with the upside-down turn. ArbDR's bend measure and flattening
 worked on the upside-down pages, and Indra read the flattened page at 180.
-Pages that are not turned a quarter do not change. To do: run the sideways
-set and the turned-90 set again with the fix.
+Pages that are not turned a quarter do not change.
+
+With the fix (NakaNino, `GPU=0 bun bench/run-sdk.ts document`, pool 5 x 2;
+the fan on its quiet setting, so pages per minute run a little low):
+
+| Set | Upside-down turn (0.3.0) | Fixed |
+|---|---|---|
+| 126 sideways DocUNet photos | 0.8256, 18.3 pages/min | 0.8358, 35.4 pages/min |
+| 130 DocUNet photos | 0.8376 | 0.8376, 37.9 pages/min |
+| 86 Benchmars originals | 0.9608 | 0.9608, 43.2 pages/min |
+| Turned 90 degrees (`run-distorted.ts rot90 base`) | 0.9536 | 0.9537 |
+
+The sideways photos read 1.0 point better and nearly twice as fast: the
+flattened page is now upright, so Indra reads it once at rotation 0 and its
+lines go into the fusion. The shared bend rule (`flattenIfBent`, 9d9de89)
+leaves the other sets as they were.

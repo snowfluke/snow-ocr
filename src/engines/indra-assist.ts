@@ -105,8 +105,6 @@ export type IndraReading = {
   lines: readonly PlacedLine[];
   /** Indra's detector boxes on the same image. */
   boxes: readonly LineBox[];
-  /** Flatten the page first (page-curl.ts decides). */
-  unwarp: boolean;
 };
 
 /** Reads a page with Paddle's document pipeline, helped by what Indra read. */
@@ -203,12 +201,10 @@ export function installIndraAssist(paddle: PaddleOcrService, indra: IndraOcrServ
     return [...kept, ...read];
   };
 
-  return async (canvas, { lines, boxes, unwarp }) => {
+  return async (canvas, { lines, boxes }) => {
     page = { indra: lines, boxes, sameFrame: false, regions: [], formulasRead: [] };
     try {
-      // An unwarped page gets a new canvas, so sameFrame turns false and
-      // Indra's boxes, which belong to the curled page, are not used.
-      return await paddle.recognizeDocument(canvas as never, { unwarp });
+      return await paddle.recognizeDocument(canvas as never);
     } finally {
       page = null;
     }

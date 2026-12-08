@@ -4,7 +4,7 @@
 //
 // Usage: bun bench/run-distorted.ts <kind> <variant>
 //   kind:    rot5 | rot15 | rot90 | persp | photo | flat (the original pages)
-//   variant: base | v4 | unwarp | textline | v4-unwarp | quick
+//   variant: base | v4 | textline | quick
 // (throwaway measurement script)
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
@@ -14,14 +14,15 @@ import { IndraOcrService } from "ppu-indra-ocr";
 import { MODEL_PRESETS, PaddleOcrService } from "ppu-paddle-ocr";
 import { installFormulaDecoder } from "../src/engines/formula-decoder.ts";
 import { installIndraAssist } from "../src/engines/indra-assist.ts";
+import { openArbdr } from "../src/engines/arbdr.ts";
 import { readPage, type Engines } from "../src/read/page-reader.ts";
 import { scorePage } from "./benchmars-score.ts";
 import { distortedPath, KINDS } from "./distort.ts";
 import { loadBench, pageImage } from "./load-cache.ts";
 
 const [kind, variant] = process.argv.slice(2);
-if (![...KINDS, "flat"].includes(kind as never) || !["base", "v4", "unwarp", "textline", "v4-unwarp", "quick"].includes(variant)) {
-  throw new Error("usage: bun bench/run-distorted.ts <rot5|rot15|rot90|persp|photo|flat> <base|v4|unwarp|textline|v4-unwarp|quick>");
+if (![...KINDS, "flat"].includes(kind as never) || !["base", "v4", "textline", "quick"].includes(variant)) {
+  throw new Error("usage: bun bench/run-distorted.ts <rot5|rot15|rot90|persp|photo|flat> <base|v4|textline|quick>");
 }
 const threads = Number(process.env.THREADS ?? 4);
 const session = { executionProviders: ["cpu"], intraOpNumThreads: threads, interOpNumThreads: 1, extra: { session: { intra_op: { allow_spinning: "0" as const } } }, onSessionFallback: () => {} };
@@ -38,15 +39,13 @@ else {
   const paddle = new PaddleOcrService({
     model,
     document: { enabled: true, textlineOrientation: variant === "textline", deskew: false },
-    // src loads unwarping and lets the page reader turn it on per page;
-    // the "unwarp" variants no longer flatten every page.
-    unwarping: { enabled: true },
     session,
   });
   await paddle.initialize();
   const { onSessionFallback: _, ...ortOptions } = session;
   await installFormulaDecoder((paddle as unknown as { document: { pipeline: { stages: { formulas: unknown } } } }).document.pipeline.stages.formulas, ortOptions, (file) => ort.InferenceSession.create(file, ortOptions));
-  engines = { mode: "document", indra, paddle, assisted: installIndraAssist(paddle, indra) };
+  // ArbDR flattens bent photos before the page is read, as in src (page-curl.ts).
+  engines = { mode: "document", indra, paddle, assisted: installIndraAssist(paddle, indra), arbdr: await openArbdr(session, null) };
 }
 
 const { items } = await loadBench();

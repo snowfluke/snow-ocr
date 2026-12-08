@@ -1115,3 +1115,108 @@ reference and reference_extra on 86 of 86 pages. `bench/data/heldout.en.json`
 holds 175 English OmniDocBench pages that are not among the 86, 25 from each
 source type, picked with a fixed seed (20261208); `BENCH=data/heldout.en.json
 IMG=data/img-heldout` runs any bench script on them.
+
+## 2026-12-08, held-out pages: the tuned rules on 175 other pages
+
+`BENCH=data/heldout.en.json IMG=data/img-heldout GPU=0 bun bench/run-sdk.ts document`
+(NakaNino, pool 5 x 2), each tuned rule changed back with a temporary switch:
+
+| Setting | Word F1 | Change |
+|---|---|---|
+| snow-ocr as released | 0.9418 | |
+| Indra keeps a line at confidence 0.97 (was 0.90) | 0.9376 | -0.0041 |
+| Math variables off | 0.9401 | -0.0016 |
+| Text repairs off | 0.9416 | -0.0002 |
+| Word-break extension off | 0.9418 | 0.0000 (on the 86 pages: -0.0015) |
+| Page route off | 0.9426 | +0.0009 (9% fewer pages per minute; on the 86 pages +0.0007) |
+| Plain Indra (`bun bench/run-engine.ts indra`) | 0.8634 | |
+| Plain Paddle, v6 small document (`run-engine.ts paddle_small_doc`) | 0.8888 | |
+
+snow-ocr leads in 6 of 7 source types; on newspapers plain Indra scored
+0.9529 against 0.9505.
+
+## 2026-12-08, flattening photos: ArbDR in place of UVDoc
+
+DocUNet (Ma et al., CVPR 2018; www3.cs.stonybrook.edu/~cvl/docunet.html):
+130 photo crops and 65 flatbed scans. `bun bench/make-page-sets.ts
+docunet-scan` / `docunet-photo <scan output>`: each photo's reference is
+snow-ocr's reading of its document's scan, so the scores measure agreement
+with the flat page, not accuracy against a human reference.
+
+UVDoc rules (NakaNino, pool 5 x 2, F1 against the scan readings):
+
+| Rule | DocUNet 130 |
+|---|---|
+| Never unwarp | 0.5395 |
+| Text-line bow > 0.04 (0.1.1) | 0.5659 (12 photos unwarped) |
+| UVDoc grid distortion > 3 degrees, portrait | 0.7617 (104) |
+| Unwarp every photo | 0.7794 |
+
+UVDoc's grid distortion counted tilt as bend: pages tilted 15 degrees lost
+1.0 point under the 3-degree rule (0.9428 against 0.9531). Unwarping every
+page of the 86 originals gave 0.9392 against 0.9608.
+
+ArbDR v1.0.0 (Wang et al., IEEE TMM 2026; github.com/chaoyunwang/ArbDR,
+Apache-2.0), its Python ONNX engine (`deploy/infer_onnx.py`, 4 threads, WSL),
+pages then read by snow-ocr with its own unwarping off:
+
+| ArbDR mode | DocUNet 130 | ms per photo |
+|---|---|---|
+| Fast (1 F-Net step) | 0.8603 | 411 |
+| Adaptive (1.12 steps on average) | 0.8618 | 932 |
+
+Every set read as given and after ArbDR fast mode on every page:
+
+| Set | As given | All flattened |
+|---|---|---|
+| 86 Benchmars originals | 0.9608 | 0.9484 |
+| 175 held-out pages | 0.9418 | 0.9405 |
+| DocUNet 130 | 0.5395 | 0.8603 |
+| Synthetic photos | 0.6780 | 0.8652 |
+| Perspective | 0.9114 | 0.9380 |
+| Tilted 5 degrees | 0.9475 | 0.8844 |
+| Tilted 15 degrees | 0.9486 | 0.9464 |
+| Turned 90 degrees | 0.9536 | 0.8461 |
+
+The rule needs a measure that tells a photo from a flat, tilted or turned
+page. ArbDR's stage-2 grid bend (after stage 1 normalizes scale and
+rotation): median 0.73 on the 86 pages, 0.71 held-out, 3.92 DocUNet, 1.03
+tilted 5 degrees. Stage 1's page coverage (page outline area over image
+area): median 1.03, 1.03, 0.78, 1.04. All flat pages above 2 degrees with
+coverage below 0.9 were landscape slides (4 held-out pages). The rule:
+portrait, not turned a quarter by Indra's reading, bend > 2 and coverage <
+0.9 (src/read/page-curl.ts).
+
+The port (src/engines/arbdr.ts) matches the Python engine: bend 1.2232
+against 1.223 on assets/sample-page.png, equal to 3 decimals on four
+synthetic photos, coverage equal to 4 decimals.
+
+Real code, NakaNino, `GPU=0 bun bench/run-sdk.ts document`, pool 5 x 2:
+
+| Set | Final rule | Predicted offline | 0.1.1 (bow rule) |
+|---|---|---|---|
+| 86 Benchmars originals | 0.9608, 45.0 pages/min | 0.9608 (0 flattened) | 0.9608, 47.2 pages/min |
+| 175 held-out | 0.9418 | 0.9418 (0) | 0.9418 |
+| DocUNet 130 | 0.8373 | 0.8390 (108) | 0.5659 |
+| Synthetic photos | 0.7219 | 0.7217 (10) | 0.7277 |
+| Perspective | 0.9114 | 0.9114 (0) | 0.9078 |
+| Tilted 5 degrees | 0.9475 | 0.9475 (0) | |
+| Tilted 15 degrees | 0.9503 | 0.9503 (11) | 0.9531 |
+| Turned 90 degrees | 0.9536 | 0.9459 (5 without the quarter-turn check) | |
+
+The 0.1.1 figures for synthetic photos, perspective and 15 degrees come from
+`bench/run-distorted.ts` with the fp32 layout model (2026-12-07), not from
+the pool, so they compare only roughly.
+
+One page at a time (`bun bench/run-service.ts`, 4 threads): median 2.4 s
+(2.1 s before), slowest 6.4 times the median. The bend check costs about
+0.2 s on every portrait page; it is the 5% drop in pages per minute.
+
+GPU, WSL2, RTX 3050 (4 GB), 2 workers x 4 threads, layout and ArbDR on CUDA:
+86 originals F1 0.9610 (CPU 0.9608), 35.7 pages/min, GPU memory at most
+2,894 MiB; DocUNet 130 F1 0.8390 (CPU 0.8373), at most 3,110 MiB; no
+fallback notice. Unit tests: 59 pass on macOS and Windows (the pool test
+built its fixture path with URL.pathname, which is "/C:/..." on Windows;
+fixed); integration tests 13 pass on macOS and Windows (the ArbDR test had
+errored on Windows without counting as a failure, because its setup ran in
+an async describe body; it now runs in beforeAll).

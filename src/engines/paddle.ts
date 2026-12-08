@@ -41,27 +41,20 @@ const LAYOUT: ModelFile = {
  */
 const DOCUMENT_STAGES = { enabled: true, textlineOrientation: false, deskew: false } as const;
 
-/** UVDoc page unwarping, pinned to the revision that holds the layout model. */
-const UNWARP: ModelFile = {
-  url: "https://huggingface.co/snowfluke/ppu-paddle-ocr-models/resolve/2402055d5e08b3e153d4e499edd62424070bd371/correction/UVDoc_grid.onnx",
-  sha256: "5f7c399b3ecd8c9ba965cfa0a8ec5f5dd6e3ca6deef7b61a47b1b10dea54f168",
-};
-
 /**
  * Paddle's document service with the int8 formula decoder (formula-decoder.ts).
- * With `gpu`, the fixed-shape models (layout, UVDoc) run on it and every
- * other model on the CPU. The formula encoder also has a fixed shape but
+ * With `gpu`, the layout model, whose input size is fixed, runs on it and
+ * every other model on the CPU. Paddle's unwarping is not loaded: photos are
+ * flattened by ArbDR before Paddle reads them (src/read/page-curl.ts). The formula encoder also has a fixed shape but
  * stays on the CPU: its int8 file on CUDA read worse and slower (edit
  * distance 0.1761 against 0.1707, 358 against 317 ms per formula;
  * bench/RESULTS.md, 2026-12-08). Its destroy also releases the
  * decoder's sessions.
  */
 export async function openPaddle(session: EngineSession, gpu: GpuProvider): Promise<PaddleOcrService> {
-  // Unwarping is loaded but runs only when the page reader asks for it on a
-  // curled page (src/read/page-curl.ts).
-  const [layout, unwarping] = await Promise.all([modelBytes(LAYOUT), modelBytes(UNWARP)]);
-  const service = new PaddleOcrService({ model: { ...RECOGNIZER, layout, unwarping }, document: DOCUMENT_STAGES, unwarping: { enabled: true }, session });
-  const gpuModels = new Set<ArrayBufferLike>([layout, unwarping]);
+  const layout = await modelBytes(LAYOUT);
+  const service = new PaddleOcrService({ model: { ...RECOGNIZER, layout }, document: DOCUMENT_STAGES, session });
+  const gpuModels = new Set<ArrayBufferLike>([layout]);
   const placed = gpu ? placeOnGpu(service, gpuModels, session, gpu) : null;
   await service.initialize();
   if (placed && placed.size !== gpuModels.size) {

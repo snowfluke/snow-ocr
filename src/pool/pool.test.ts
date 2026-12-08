@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test";
+import { fileURLToPath } from "node:url";
 import type { PoolConfig } from "./messages.ts";
 import { WorkerPool } from "./pool.ts";
 import { jobTransition, workerTransition } from "./states.ts";
 
-const FAKE = new URL("./fixtures/fake-worker.ts", import.meta.url).pathname;
+// fileURLToPath, not .pathname: on Windows .pathname gives "/C:/...", which is not a file path.
+const FAKE = fileURLToPath(new URL("./fixtures/fake-worker.ts", import.meta.url));
 const config: PoolConfig = { mode: "quick", session: { executionProviders: ["cpu"], intraOpNumThreads: 1, interOpNumThreads: 1, extra: { session: { intra_op: { allow_spinning: "0" } } } } };
 const bytes = (s: string) => new TextEncoder().encode(s);
 const pool = (max: number) => new WorkerPool(FAKE, config, max, null, () => {});

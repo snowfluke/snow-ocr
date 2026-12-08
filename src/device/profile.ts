@@ -16,7 +16,7 @@ export function readModeOf(value: unknown): ReadMode {
   throw new TypeError(`mode must be "document" or "quick", got ${String(value)}`);
 }
 
-/** A GPU that runs the fixed-shape models (layout, unwarp); the rest stays on the CPU. */
+/** A GPU that runs the fixed-shape models (Paddle's layout, ArbDR); the rest stays on the CPU. */
 export type GpuInfo = { provider: "cuda"; name: string; memoryMiB: number };
 
 export type DeviceProfile = {
@@ -57,12 +57,11 @@ const THREADS_PER_WORKER = 2;
 const MAX_THREADS_PER_WORKER = 4;
 
 /**
- * GPU memory one worker holds with layout and unwarp on CUDA. Measured in WSL
- * on an RTX 3050: 1,115 MiB with layout alone (two workers held 2,358 MiB
- * with 129 MiB in use before), about 220 MiB for UVDoc in bench/gpu-probe.ts,
- * and two workers at most 2,538 MiB together on 86 pages with the encoder on
- * the GPU too (2026-12-08). (ponytail: one card;
- * reading each worker's real use from nvidia-smi would follow other GPUs.)
+ * GPU memory one worker holds with Paddle's layout model and ArbDR on CUDA.
+ * Measured in WSL on an RTX 3050 (4 GB): two workers held at most 3,110 MiB
+ * together on the 130 DocUNet photos and 2,894 MiB on the 86 Benchmars pages
+ * (2026-12-08), about 1,555 MiB each, close to this budget. (ponytail: one
+ * card; reading each worker's real use from nvidia-smi would follow other GPUs.)
  */
 export const GPU_WORKER_MIB = 1600;
 /** GPU memory left to the display and other programs. */

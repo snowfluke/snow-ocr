@@ -19,7 +19,7 @@ export type SnowOcrOptions = {
   workers?: number;
   /**
    * Use a detected NVIDIA GPU through CUDA (Linux x64 only) for the fixed-shape
-   * models: layout and unwarp. Default true.
+   * models: Paddle's layout model and ArbDR. Default true.
    */
   gpu?: boolean;
   /** Called when something degrades without failing, such as a GPU provider falling back to the CPU. */

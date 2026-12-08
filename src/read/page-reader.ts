@@ -5,9 +5,10 @@ import type { IndraOcrService, Page as IndraPage } from "ppu-indra-ocr";
 import type { DocumentResult, PaddleOcrService } from "ppu-paddle-ocr";
 import type { ReadMode } from "../device/profile.ts";
 import { indraBlocks, indraPlacedLines, medianLineHeight, MIN_TILT_DEGREES, openIndra, TINY_PRINT_PX, untilted, upscale } from "../engines/indra.ts";
+import { bendOf, closeArbdr, openArbdr, type Arbdr } from "../engines/arbdr.ts";
 import { openPaddle, paddleBlocks } from "../engines/paddle.ts";
 import { installIndraAssist, type AssistedPaddle } from "../engines/indra-assist.ts";
-import { isCurled } from "./page-curl.ts";
+import { canMeasureBend, shouldFlatten } from "./page-curl.ts";
 import { indraIsEnough } from "./page-route.ts";
 import type { EngineSession, GpuProvider } from "../engines/session.ts";
 import { fusePage } from "../fusion/fuse-page.ts";
@@ -16,19 +17,23 @@ import type { Page } from "../page/types.ts";
 
 export type Engines =
   | { mode: "quick"; indra: IndraOcrService }
-  | { mode: "document"; indra: IndraOcrService; paddle: PaddleOcrService; assisted: AssistedPaddle };
+  | { mode: "document"; indra: IndraOcrService; paddle: PaddleOcrService; assisted: AssistedPaddle; arbdr: Arbdr };
 
-/** Opens the engines on the CPU; with `gpu`, Paddle's fixed-shape models go to the GPU. */
+/** Opens the engines on the CPU; with `gpu`, the fixed-shape models (Paddle's layout, ArbDR) go to the GPU. */
 export async function openEngines(mode: ReadMode, session: EngineSession, gpu: GpuProvider): Promise<Engines> {
   const indra = await openIndra(session);
   if (mode === "quick") return { mode, indra };
   const paddle = await openPaddle(session, gpu);
-  return { mode, indra, paddle, assisted: installIndraAssist(paddle, indra) };
+  const arbdr = await openArbdr(session, gpu);
+  return { mode, indra, paddle, assisted: installIndraAssist(paddle, indra), arbdr };
 }
 
 export async function closeEngines(e: Engines): Promise<void> {
   await e.indra.destroy();
-  if (e.mode === "document") await e.paddle.destroy();
+  if (e.mode === "document") {
+    await e.paddle.destroy();
+    await closeArbdr(e.arbdr);
+  }
 }
 
 /** RGBA pixels, as a rendered PDF page arrives, drawn on a canvas the engines accept. */
@@ -59,6 +64,21 @@ export async function readPage(e: Engines, input: Canvas, paddleResult?: Documen
   let indra = await e.indra.convert(input as never);
   timings.indra = since(t);
 
+  // A bent photo is flattened before the rest reads it (page-curl.ts). A page
+  // Indra found turned a quarter is left to Paddle's orientation classifier,
+  // and a PDF page arrives with Paddle's reading already done.
+  if (e.mode === "document" && !paddleResult && indra.rotation === 0 && canMeasureBend(input)) {
+    t = performance.now();
+    const bend = await bendOf(input, e.arbdr);
+    timings.bend = since(t);
+    if (shouldFlatten(bend)) {
+      t = performance.now();
+      input = await bend.flatten();
+      indra = await e.indra.convert(input as never);
+      timings.flatten = since(t);
+    }
+  }
+
   // A tilted page is straightened with Indra's measurement before anything
   // else reads it, so Paddle and Indra share one upright frame. Quarter turns
   // stay with Paddle's orientation classifier. (ponytail: a page both turned
@@ -82,20 +102,16 @@ export async function readPage(e: Engines, input: Canvas, paddleResult?: Documen
     timings.total = since(t0);
     return indraPage(big, "indra-upscaled", 2, tilt, width, height, timings);
   }
-  // A curled page goes to Paddle to be flattened, even when Indra read it
-  // confidently. The detector boxes the check measures are handed on, so
-  // Paddle does not detect the lines again. A PDF page arrives with Paddle's
-  // reading already done, so neither check applies to it.
-  const boxes = e.mode === "document" && !paddleResult ? await e.indra.detect(canvas as never) : [];
-  const curled = isCurled(canvas, boxes);
-  if (e.mode === "quick" || (!paddleResult && !curled && indraIsEnough(indra))) {
+  if (e.mode === "quick" || (!paddleResult && indraIsEnough(indra))) {
     timings.total = since(t0);
     return indraPage(indra, "indra", 1, tilt, width, height, timings);
   }
+  // Indra's detector boxes go to Paddle, so Paddle does not detect the lines again.
+  const boxes = !paddleResult ? await e.indra.detect(canvas as never) : [];
 
   t = performance.now();
   const indraLines = indraPlacedLines(indra);
-  const paddle = paddleResult ?? (await e.assisted(canvas, { lines: indraLines, boxes, unwarp: curled }));
+  const paddle = paddleResult ?? (await e.assisted(canvas, { lines: indraLines, boxes }));
   timings.paddle = since(t);
 
   t = performance.now();

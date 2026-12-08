@@ -54,7 +54,7 @@ const indra = new IndraOcrService({ session });
 await indra.initialize();
 const paddle = await openPaddle(session, null);
 const assisted = installIndraAssist(paddle, indra);
-const read = async (c: Canvas) => assisted(c, { lines: indraPlacedLines(await indra.convert(c as never)), boxes: await indra.detect(c as never), unwarp: false });
+const read = async (c: Canvas) => assisted(c, { lines: indraPlacedLines(await indra.convert(c as never)), boxes: await indra.detect(c as never) });
 await read(pages[0]); // warm-up
 for (const k of Object.keys(stats)) delete stats[k];
 overlapMs = 0;

@@ -10,14 +10,14 @@ image or PDF
   other page:
     Indra median line height < 10 px -> Indra on the page at 2x size
     other page:
-      Indra: whole page first (tilt, lines with confidence, inline math)
+      Indra: whole page first (turn, tilt, lines with confidence, inline math)
+      portrait page, not turned a quarter: ArbDR stages 1 and 2
+        bend > 2 degrees and the page covers < 0.9 of the image
+          -> ArbDR flattens the page, Indra reads it again
       tilt of 1 degree or more -> page turned back, Indra reads it again
-      Indra's detector: median bow of long lines > 0.04 (8 lines or more)
-        -> page is curled
-      not curled, no line with $ and fewer than 30% of lines below confidence 0.97
+      no line with $ and fewer than 30% of lines below confidence 0.97
         -> Indra's reading (about a third of the pages)
-      Paddle document pipeline: page orientation, unwarp (curled pages
-        only), layout, tables, formulas
+      Paddle document pipeline: page orientation, layout, tables, formulas
         text lines found by Indra's detector
         lines Indra read with confidence >= 0.90 keep Indra's reading;
           Paddle's recognizer reads the rest
@@ -34,7 +34,7 @@ quick mode: Indra only (also with the 2x rule)
 | Page route | Indra's line confidence and `$` signs | On the original pages: 34 of 86 pages skip Paddle, at -0.0007 against Paddle on every page and about 10% more pages per minute. On the previews: 0.9621 against 0.9624, 17.5% more pages per minute |
 | Page orientation | PP-LCNet_x1_0_doc_ori (Paddle) | 99.4% correct on 344 turned pages; Indra 91.9% |
 | Page tilt | Indra's measurement; Paddle's deskew off | Paddle's deskew measured a 15-degree newspaper page as -45 and read nothing; with Indra's, pages turned 15 degrees scored 0.9527 instead of 0.8829 |
-| Unwarp | UVDoc (Paddle), only on pages whose text lines bow | Synthetic photos 0.6762 to 0.7277; flat, perspective and 15-degree pages unchanged (within 0.0002). Unwarp on every page: photos 0.8207, but flat pages 0.9388 |
+| Flattening photos | ArbDR fast mode (L-Net, C-Net, one F-Net step), only on bent portrait photos | 130 DocUNet photos 0.5395 to 0.8373 against the flat scans' reading; UVDoc on every photo 0.7794. No page of the 86 Benchmars and 175 held-out pages is flattened; flattening every page cost the 86 pages 1.2 points |
 | Line orientation | none | The score was the same or better without it |
 | Layout and reading order | PP-DocLayoutV3 (Paddle), int8 convolutions in the backbone and early encoder | Measured on the previews: PP-DocLayoutV4 (ppu-paddle-ocr 6.9.0): -0.38 points, lower on both halves, 134 MB; the int8 copy: 0.9628 against 0.9621, 0.9520 against 0.9533 on pages tilted 15 degrees, 6% more pages per minute |
 | Text line detection | Indra detector | +0.26 F1 points against Paddle's detector, on both halves of the test pages |
@@ -61,12 +61,13 @@ snow-ocr examines the machine when you call `SnowOcr.create()` or `initialize()`
 GPU:
 
 - Only Linux x64 with an NVIDIA GPU and ONNX Runtime's CUDA provider library uses the GPU. The npm install script downloads that library (with Bun, after `bun pm trust onnxruntime-node`). The Linux x64 binary downloads it on its first run when it finds an NVIDIA GPU. The `:cuda` image contains it. The CPU image does not, so it uses the CPU.
-- Two models run on the GPU: the layout model and the unwarp model. Their input size does not change from page to page. All other models stay on the CPU.
+- Four models run on the GPU: the layout model and ArbDR's three stages. Their input size does not change from page to page. All other models stay on the CPU.
 - With all models on CUDA, an RTX 3050 laptop read 6.4 pages per minute against 10.2 on the CPU, because text lines have many sizes.
-- With the layout and unwarp models on CUDA, the same laptop (WSL2, 2 workers x 4 threads) read 38.5 and 38.0 pages per minute against 35.5 and 35.4 on the CPU: 7.8% more.
+- With the layout and UVDoc unwarp models on CUDA (before ArbDR replaced UVDoc), the same laptop (WSL2, 2 workers x 4 threads) read 38.5 and 38.0 pages per minute against 35.5 and 35.4 on the CPU: 7.8% more.
 - The formula encoder also has a fixed input size, but on CUDA it read formulas less accurately and more slowly (edit distance 0.1761 against 0.1707 on 315 formulas, 358 against 317 ms each). It stays on the CPU.
 - On the GPU, the Markdown of 32 of 86 pages changed and some layout regions moved. The F1 stayed the same (0.9608 against 0.9606, before the zero and LaTeX rules).
-- The pool gives the GPU to as many workers as the GPU memory permits, at 1.6 GB for each worker. Two workers used 2.4 GB together. The other workers use only the CPU.
+- The pool gives the GPU to as many workers as the GPU memory permits, at 1.6 GB for each worker. Two workers used 3.1 GB together with the layout model and ArbDR. The other workers use only the CPU.
+- With ArbDR on CUDA, two workers in WSL2 read the 86 Benchmars pages at 0.9610 (0.9608 on the CPU) and the 130 DocUNet photos at 0.8390 (0.8373 on the CPU), with no fallback to the CPU.
 - Each `SnowOcrService` takes the GPU as if it were the only process. If you run more than one, set `gpu: false` on the ones that must not use the GPU.
 - Linux ARM64, macOS and Windows use the CPU. ONNX Runtime has no CUDA provider for Linux ARM64. On Windows, DirectML hung inside the graphics driver on two models. On macOS, CoreML made every engine slower on an Apple M1.
 

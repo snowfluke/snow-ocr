@@ -22,6 +22,13 @@ Word F1 on the 86 pages of the [Benchmars](https://benchmars.devoutsys.com/) OCR
 
 The other rows are the published Benchmars results. [bench/README.md](bench/README.md) tells how we measured.
 
+Other page sets, which no rule was tuned on:
+
+| Set | snow-ocr | Without fusion or flattening |
+|---|---|---|
+| 175 other English OmniDocBench pages | 0.9418 | Paddle 0.8888, Indra 0.8634 |
+| 130 DocUNet document photos (cropped to the page), against snow-ocr's reading of the flat scans | 0.8373 | 0.5395 without flattening |
+
 ## Install
 
 | Use | Command |
@@ -113,7 +120,7 @@ snow-ocr chooses its setup from the machine. You do not set it.
 
 | Machine | What snow-ocr does |
 |---|---|
-| Linux x64 with an NVIDIA GPU: npm package, release binary, or the `:cuda` image with `--gpus all` | Layout and unwarp models on the GPU, for as many workers as the GPU memory permits (1.6 GB each). All other models on the CPU |
+| Linux x64 with an NVIDIA GPU: npm package, release binary, or the `:cuda` image with `--gpus all` | Paddle's layout model and ArbDR on the GPU, for as many workers as the GPU memory permits (1.6 GB each). All other models on the CPU |
 | Linux ARM64 (for example NVIDIA GB10), macOS, Windows, the CPU image | CPU only |
 
 On every machine, the pool starts workers when files wait, and stops a worker after 30 seconds without work:
@@ -145,14 +152,13 @@ To measure:
 
 ## How it works
 
-Indra reads each page first. When fewer than 30% of its lines are below confidence 0.97 and the page has no math, its reading is the result. Other pages go through Paddle's document pipeline (layout, tables, formulas), with Indra's lines and confident readings inside it. Then fusion rules fix word breaks, inline math and common misreadings. [docs/how-it-works.md](docs/how-it-works.md) shows each stage, the model it uses and why.
+Indra reads each page first. When the page is a bent photo, [ArbDR](https://github.com/chaoyunwang/ArbDR) flattens it and Indra reads it again. When fewer than 30% of Indra's lines are below confidence 0.97 and the page has no math, its reading is the result. Other pages go through Paddle's document pipeline (layout, tables, formulas), with Indra's lines and confident readings inside it. Then fusion rules fix word breaks, inline math and common misreadings. [docs/how-it-works.md](docs/how-it-works.md) shows each stage, the model it uses and why.
 
 ## Limits
 
 - One PDF goes to one worker.
-- Paddle flattens a photographed page only when its text lines bow. This rule has no test on real phone photos.
-- snow-ocr uses three internal parts of `ppu-paddle-ocr` 6.9.0, so `package.json` pins that version.
-- The thresholds of the fusion rules come from the same 86 pages that give the results.
+- snow-ocr uses internal parts of `ppu-paddle-ocr` 6.9.0 (its session factory, formula service, document pipeline and PDF reader), so `package.json` pins that version.
+- A landscape photo is not flattened, because ArbDR's input is portrait and landscape slides measured as bent.
 - We tested the GPU on one card: an RTX 3050 laptop GPU in WSL2, with Node.js 22, Bun, the release binary and the `:cuda` image.
 
 ## License

@@ -1,80 +1,41 @@
-// Decides whether a page is curled enough to flatten before Paddle reads it.
-// A camera angle or a tilt keeps straight text lines straight (a homography
-// maps lines to lines); only a curled or bent page bows them. So the measure
-// is the bow of the long lines Indra's detector finds: the ink's vertical centre in the middle
-// third of a line against the straight line through its outer thirds.
+// Decides whether a page is a photo to flatten with ArbDR before it is read.
 //
-// Flattening every page cost 2.4 points on flat pages and 3.0 on pages tilted
-// 15 degrees; gated by this measure it cost nothing on flat pages and kept
-// about half of its gain on photographed pages (bench/RESULTS.md, "Unwarp
-// gate"). (ponytail: thresholds set on synthetic curl from bench/distort.ts;
-// check them against real phone photos.)
-import type { Canvas } from "@napi-rs/canvas";
-import type { LineBox } from "../engines/indra.ts";
+// Two of ArbDR's own measures (src/engines/arbdr.ts), and the page's shape:
+// - Bend: after ArbDR's first stage has normalized the page's scale and
+//   rotation, its second stage predicts the page's bend as a control grid; a
+//   flat page's grid is a straight lattice (median 0.7 degrees on flat pages,
+//   3.9 on DocUNet photos).
+// - Coverage: the share of the image the page covers; a photo shows the
+//   background around the page.
+// - Shape: ArbDR's input is portrait (488 x 712). A landscape slide is
+//   squeezed about two times sideways, and its graphics measured as bend:
+//   all 4 flat pages of the 175 held-out pages that passed the other two tests
+//   were landscape slides. A landscape photo is then not flattened (4 of 130
+//   DocUNet photos).
+// The page reader also leaves a page Indra found turned a quarter to Paddle's
+// orientation classifier: flattening such pages lost 10.8 points.
+//
+// Measured with each set read as given and after ArbDR (bench/RESULTS.md, "ArbDR"):
+// flattened none of the 86 Benchmars pages and none of the 175 held-out pages,
+// and 108 of 130 DocUNet photos (0.5395 to 0.8390 word F1 against the scans).
+// Flattening every page cost the 86 Benchmars pages 1.2 points.
+//
+// Paddle's own unwarping (UVDoc) is not used: on the DocUNet photos snow-ocr
+// read ArbDR's pages at 0.8603 against 0.7794 for UVDoc on every page, and
+// UVDoc's grid counted a tilted page as bent.
+import type { Bend } from "../engines/arbdr.ts";
 
-/** Median bow, in line heights, above which a page counts as curled. */
-export const CURLED_MIN_BOW = 0.04;
-/**
- * Fewer long lines than this give no reliable median, and such a page is not
- * flattened: the ink's centre moves with the letters, so a slide with four
- * lines of large type measured 0.047 when flat. Slides lost little as photos.
- */
-const MIN_LONG_LINES = 8;
-/** A line counts when it is at least this many times as wide as it is tall, and this share of the page wide. */
-const LONG_LINE_ASPECT = 8;
-const LONG_LINE_PAGE_SHARE = 0.2;
-/** A third of a line with less contrast than this between its darkest and lightest pixel holds no ink. */
-const MIN_INK_CONTRAST = 40;
+/** ArbDR bend, in degrees, above which a page counts as bent. */
+export const FLATTEN_MIN_BEND = 2;
+/** Page coverage below which the image shows background around the page. */
+export const FLATTEN_MAX_COVERAGE = 0.9;
 
-type Gray = { data: Uint8Array; width: number };
-
-function grayOf(canvas: Canvas, x0: number, y0: number, w: number, h: number): Gray {
-  const px = canvas.getContext("2d").getImageData(x0, y0, w, h).data;
-  const data = new Uint8Array(w * h);
-  for (let i = 0; i < data.length; i++) data[i] = (px[i * 4] * 3 + px[i * 4 + 1] * 6 + px[i * 4 + 2]) / 10;
-  return { data, width: w };
+/** True for a portrait image: the only shape whose bend is measured (see the file comment). */
+export function canMeasureBend(page: { width: number; height: number }): boolean {
+  return page.width <= page.height;
 }
 
-/** Darkness-weighted mean row of the ink in columns [x0, x1); null when the columns hold no ink. */
-function inkRow({ data, width }: Gray, x0: number, x1: number): number | null {
-  const rows = data.length / width;
-  let lo = 255, hi = 0;
-  for (let y = 0; y < rows; y++) for (let x = x0; x < x1; x++) {
-    const g = data[y * width + x];
-    if (g < lo) lo = g;
-    if (g > hi) hi = g;
-  }
-  if (hi - lo < MIN_INK_CONTRAST) return null;
-  const cut = (lo + hi) / 2;
-  let sum = 0, mass = 0;
-  for (let y = 0; y < rows; y++) for (let x = x0; x < x1; x++) {
-    const d = cut - data[y * width + x];
-    if (d > 0) (sum += d * y), (mass += d);
-  }
-  return mass > 0 ? sum / mass : null;
-}
-
-/** Signed median bow of the page's long lines in line heights; null when too few long lines carry ink. */
-export function medianLineBow(canvas: Canvas, boxes: readonly LineBox[]): number | null {
-  const bows: number[] = [];
-  for (const [bx0, by0, bx1, by1] of boxes) {
-    const x0 = Math.max(0, Math.floor(bx0)), x1 = Math.min(canvas.width, Math.ceil(bx1));
-    const y0 = Math.max(0, Math.floor(by0)), y1 = Math.min(canvas.height, Math.ceil(by1));
-    const w = x1 - x0, h = y1 - y0;
-    if (h < 6 || w < LONG_LINE_ASPECT * h || w < LONG_LINE_PAGE_SHARE * canvas.width) continue;
-    const gray = grayOf(canvas, x0, y0, w, h);
-    const third = Math.floor(w / 3);
-    const l = inkRow(gray, 0, third), m = inkRow(gray, third, 2 * third), r = inkRow(gray, 2 * third, w);
-    if (l === null || m === null || r === null) continue;
-    bows.push((m - (l + r) / 2) / h);
-  }
-  if (bows.length < MIN_LONG_LINES) return null;
-  bows.sort((a, b) => a - b);
-  return bows[Math.floor(bows.length / 2)];
-}
-
-/** True when the page's text lines bow enough that flattening the page is worth its cost. */
-export function isCurled(canvas: Canvas, boxes: readonly LineBox[]): boolean {
-  const bow = medianLineBow(canvas, boxes);
-  return bow !== null && Math.abs(bow) > CURLED_MIN_BOW;
+/** True when a measured page is a bent photo, to be flattened before it is read. */
+export function shouldFlatten(bend: Pick<Bend, "degrees" | "coverage">): boolean {
+  return bend.degrees > FLATTEN_MIN_BEND && bend.coverage < FLATTEN_MAX_COVERAGE;
 }

@@ -9,6 +9,7 @@
 // Settings (environment): PORT (8080), SNOW_OCR_MODE (document | quick),
 // SNOW_OCR_WORKERS (default: from CPU cores and memory), SNOW_OCR_GPU=0 to
 // keep to the CPU, MAX_UPLOAD_MB (50).
+import { fileURLToPath } from "node:url";
 import { SnowOcr } from "../src/index.ts";
 
 type Settings = { port: number; mode: "document" | "quick"; workers: number | undefined; gpu: boolean; maxUploadBytes: number };
@@ -84,7 +85,7 @@ const d = ocr.device;
 console.error(`snow-ocr serve: http://0.0.0.0:${server.port}, ${settings.mode} mode, ${d.maxWorkers} worker(s) x ${d.threadsPerWorker} thread(s), ${d.gpu ? `GPU ${d.gpu.name}` : "CPU"}`);
 
 // One page before /ready: starts a worker and loads its models, so the first request does not wait for them.
-await ocr.read(new URL("../assets/sample-page.png", import.meta.url).pathname);
+await ocr.read(fileURLToPath(new URL("../assets/sample-page.png", import.meta.url)));
 ready = true;
 console.error("snow-ocr serve: ready");
 

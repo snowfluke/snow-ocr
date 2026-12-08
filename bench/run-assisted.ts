@@ -50,7 +50,7 @@ for (const [i, it] of items.entries()) {
   const t = performance.now(), cpu = process.cpuUsage();
   const page = await indra.convert(canvas as never);
   // Tiny print goes to Indra at twice the size in src, without Paddle.
-  const result = medianLineHeight(page) < TINY_PRINT_PX ? null : await assisted(canvas, { lines: indraPlacedLines(page), boxes: await indra.detect(canvas as never), unwarp: false });
+  const result = medianLineHeight(page) < TINY_PRINT_PX ? null : await assisted(canvas, { lines: indraPlacedLines(page), boxes: await indra.detect(canvas as never) });
   const used = process.cpuUsage(cpu), ms = performance.now() - t, cpuMs = Math.round((used.user + used.system) / 1000);
   await writeFile(file, JSON.stringify({ id: it.id, ms, cpuMs, error: null, result }));
   if (result) { n++; cpuSum += cpuMs; wallSum += ms; }

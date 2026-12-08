@@ -1,0 +1,343 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-08T14:48:36Z",
+  "title": "Design System: snow-ocr",
+  "extensions": {
+    "colorMeta": {
+      "ground": {
+        "role": "neutral",
+        "displayName": "Ground",
+        "canonical": "oklch(97.2% 0.007 240)",
+        "tonalRamp": [
+          "oklch(15% 0.007 240)",
+          "oklch(26% 0.007 240)",
+          "oklch(38% 0.007 240)",
+          "oklch(49% 0.007 240)",
+          "oklch(61% 0.007 240)",
+          "oklch(72% 0.007 240)",
+          "oklch(84% 0.007 240)",
+          "oklch(95% 0.007 240)"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "oklch(99.6% 0.002 240)",
+        "tonalRamp": [
+          "oklch(15% 0.002 240)",
+          "oklch(26% 0.002 240)",
+          "oklch(38% 0.002 240)",
+          "oklch(49% 0.002 240)",
+          "oklch(61% 0.002 240)",
+          "oklch(72% 0.002 240)",
+          "oklch(84% 0.002 240)",
+          "oklch(95% 0.002 240)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "oklch(24% 0.03 252)",
+        "tonalRamp": [
+          "oklch(15% 0.03 252)",
+          "oklch(26% 0.03 252)",
+          "oklch(38% 0.03 252)",
+          "oklch(49% 0.03 252)",
+          "oklch(61% 0.03 252)",
+          "oklch(72% 0.03 252)",
+          "oklch(84% 0.03 252)",
+          "oklch(95% 0.03 252)"
+        ]
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "Ink 2",
+        "canonical": "oklch(45% 0.025 250)",
+        "tonalRamp": [
+          "oklch(15% 0.025 250)",
+          "oklch(26% 0.025 250)",
+          "oklch(38% 0.025 250)",
+          "oklch(49% 0.025 250)",
+          "oklch(61% 0.025 250)",
+          "oklch(72% 0.025 250)",
+          "oklch(84% 0.025 250)",
+          "oklch(95% 0.025 250)"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Line",
+        "canonical": "oklch(87% 0.012 245)",
+        "tonalRamp": [
+          "oklch(15% 0.012 245)",
+          "oklch(26% 0.012 245)",
+          "oklch(38% 0.012 245)",
+          "oklch(49% 0.012 245)",
+          "oklch(61% 0.012 245)",
+          "oklch(72% 0.012 245)",
+          "oklch(84% 0.012 245)",
+          "oklch(95% 0.012 245)"
+        ]
+      },
+      "glacier": {
+        "role": "primary",
+        "displayName": "Glacier",
+        "canonical": "oklch(50% 0.13 245)",
+        "tonalRamp": [
+          "oklch(15% 0.13 245)",
+          "oklch(26% 0.13 245)",
+          "oklch(38% 0.13 245)",
+          "oklch(49% 0.13 245)",
+          "oklch(61% 0.13 245)",
+          "oklch(72% 0.13 245)",
+          "oklch(84% 0.13 245)",
+          "oklch(95% 0.13 245)"
+        ]
+      },
+      "glacier-strong": {
+        "role": "primary",
+        "displayName": "Glacier Strong",
+        "canonical": "oklch(43% 0.13 248)",
+        "tonalRamp": [
+          "oklch(15% 0.13 248)",
+          "oklch(26% 0.13 248)",
+          "oklch(38% 0.13 248)",
+          "oklch(49% 0.13 248)",
+          "oklch(61% 0.13 248)",
+          "oklch(72% 0.13 248)",
+          "oklch(84% 0.13 248)",
+          "oklch(95% 0.13 248)"
+        ]
+      },
+      "glacier-wash": {
+        "role": "primary",
+        "displayName": "Glacier Wash",
+        "canonical": "oklch(55% 0.13 245 / 0.16)",
+        "tonalRamp": [
+          "oklch(15% 0.13 245)",
+          "oklch(26% 0.13 245)",
+          "oklch(38% 0.13 245)",
+          "oklch(49% 0.13 245)",
+          "oklch(61% 0.13 245)",
+          "oklch(72% 0.13 245)",
+          "oklch(84% 0.13 245)",
+          "oklch(95% 0.13 245)"
+        ]
+      },
+      "band": {
+        "role": "neutral",
+        "displayName": "Band",
+        "canonical": "oklch(27% 0.05 250)",
+        "tonalRamp": [
+          "oklch(15% 0.05 250)",
+          "oklch(26% 0.05 250)",
+          "oklch(38% 0.05 250)",
+          "oklch(49% 0.05 250)",
+          "oklch(61% 0.05 250)",
+          "oklch(72% 0.05 250)",
+          "oklch(84% 0.05 250)",
+          "oklch(95% 0.05 250)"
+        ]
+      },
+      "on-band": {
+        "role": "neutral",
+        "displayName": "On Band",
+        "canonical": "oklch(97% 0.01 240)",
+        "tonalRamp": [
+          "oklch(15% 0.01 240)",
+          "oklch(26% 0.01 240)",
+          "oklch(38% 0.01 240)",
+          "oklch(49% 0.01 240)",
+          "oklch(61% 0.01 240)",
+          "oklch(72% 0.01 240)",
+          "oklch(84% 0.01 240)",
+          "oklch(95% 0.01 240)"
+        ]
+      },
+      "danger": {
+        "role": "tertiary",
+        "displayName": "Danger",
+        "canonical": "oklch(50% 0.17 27)",
+        "tonalRamp": [
+          "oklch(15% 0.17 27)",
+          "oklch(26% 0.17 27)",
+          "oklch(38% 0.17 27)",
+          "oklch(49% 0.17 27)",
+          "oklch(61% 0.17 27)",
+          "oklch(72% 0.17 27)",
+          "oklch(84% 0.17 27)",
+          "oklch(95% 0.17 27)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "name": {
+        "displayName": "Name",
+        "purpose": "\"snow-ocr\" in the header band."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Preview text; paragraphs and lists max 75ch."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Buttons, mode options, tabs, band links."
+      },
+      "small": {
+        "displayName": "Small",
+        "purpose": "Band tagline, page note, small buttons at 550."
+      },
+      "fine": {
+        "displayName": "Fine",
+        "purpose": "Page labels and footer."
+      },
+      "raw": {
+        "displayName": "Raw",
+        "purpose": "Raw Markdown tab and code in the preview."
+      }
+    },
+    "shadows": [
+      {
+        "name": "pane",
+        "value": "0 1px 2px oklch(30% 0.04 250 / 0.06), 0 8px 24px oklch(30% 0.04 250 / 0.06)",
+        "purpose": "The page pane and the Markdown pane."
+      },
+      {
+        "name": "drop-card",
+        "value": "0 12px 32px oklch(20% 0.05 250 / 0.25)",
+        "purpose": "The drop card over the Band overlay."
+      }
+    ],
+    "motion": [
+      {
+        "name": "light",
+        "value": "160ms cubic-bezier(0.2, 0.8, 0.2, 1)",
+        "purpose": "Fill, stroke and background of lit blocks and regions; removed under prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "stack",
+        "value": "860px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Default control: Paper, 1px Line border.",
+      "html": "<button type=\"button\" class=\"ds-button\">Pause</button>",
+      "css": ".ds-button { display: inline-flex; align-items: center; justify-content: center; min-width: 88px; min-height: 40px; padding: 8px 16px; border: 1px solid var(--line); border-radius: var(--radius, 8px); background: var(--paper); color: var(--ink); font: inherit; font-weight: 550; cursor: pointer; white-space: nowrap; } .ds-button:focus-visible { outline: 2px solid var(--glacier); outline-offset: 2px; } .ds-button:disabled { opacity: 0.5; cursor: default; } @media (hover: hover) { .ds-button:not(:disabled):hover { border-color: var(--glacier); } }"
+    },
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one primary action, Choose a file.",
+      "html": "<button type=\"button\" class=\"ds-button-primary\">Choose a file</button>",
+      "css": ".ds-button-primary { display: inline-flex; align-items: center; justify-content: center; min-width: 88px; min-height: 40px; padding: 8px 16px; border: 1px solid var(--glacier); border-radius: var(--radius, 8px); background: var(--glacier); color: var(--paper); font: inherit; font-weight: 550; cursor: pointer; white-space: nowrap; } .ds-button-primary:focus-visible { outline: 2px solid var(--glacier); outline-offset: 2px; } @media (hover: hover) { .ds-button-primary:hover { background: var(--glacier-strong); } }"
+    },
+    {
+      "name": "Small Button",
+      "kind": "button",
+      "refersTo": "button-small",
+      "description": "Status, pager, Copy and Download buttons.",
+      "html": "<button type=\"button\" class=\"ds-button-small\">Copy</button>",
+      "css": ".ds-button-small { display: inline-flex; align-items: center; justify-content: center; min-width: 72px; min-height: 34px; padding: 5px 12px; border: 1px solid var(--line); border-radius: var(--radius, 8px); background: var(--paper); color: var(--ink); font: inherit; font-size: 0.9375rem; font-weight: 550; cursor: pointer; } .ds-button-small:focus-visible { outline: 2px solid var(--glacier); outline-offset: 2px; } .ds-button-small:disabled { opacity: 0.5; cursor: default; } @media (hover: hover) { .ds-button-small:not(:disabled):hover { border-color: var(--glacier); } }"
+    },
+    {
+      "name": "Mode Switch",
+      "kind": "chip",
+      "refersTo": "mode-switch-option",
+      "description": "Quick and Document radios on a Paper track.",
+      "html": "<fieldset class=\"ds-modes\"><legend class=\"ds-vh\">Read mode</legend><label><input type=\"radio\" name=\"ds-mode\" checked><span>Quick</span></label><label><input type=\"radio\" name=\"ds-mode\"><span>Document</span></label></fieldset>",
+      "css": ".ds-modes { display: inline-flex; margin: 0; padding: 3px; border: 1px solid var(--line); border-radius: var(--radius, 8px); background: var(--paper); } .ds-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } .ds-modes label { position: relative; } .ds-modes input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; } .ds-modes span { display: block; min-width: 96px; padding: 7px 14px; border-radius: 6px; text-align: center; font-weight: 550; color: var(--ink-2); } .ds-modes input:checked + span { background: var(--glacier); color: var(--paper); } .ds-modes input:focus-visible + span { outline: 2px solid var(--glacier); outline-offset: 2px; } @media (hover: hover) { .ds-modes input:not(:checked):hover + span { color: var(--ink); } }"
+    },
+    {
+      "name": "Tabs",
+      "kind": "nav",
+      "refersTo": "tab",
+      "description": "Preview and Markdown tabs in the Markdown pane head.",
+      "html": "<div class=\"ds-tabs\" role=\"tablist\"><button type=\"button\" role=\"tab\" aria-selected=\"true\">Preview</button><button type=\"button\" role=\"tab\" aria-selected=\"false\" tabindex=\"-1\">Markdown</button></div>",
+      "css": ".ds-tabs { display: flex; flex-wrap: wrap; gap: 4px; } .ds-tabs [role=\"tab\"] { min-width: 88px; min-height: 34px; padding: 5px 12px; border: 0; border-radius: 6px; background: transparent; color: var(--ink-2); font: inherit; font-weight: 550; cursor: pointer; } .ds-tabs [role=\"tab\"][aria-selected=\"true\"] { background: var(--glacier-wash); color: var(--glacier-strong); } .ds-tabs [role=\"tab\"]:focus-visible { outline: 2px solid var(--glacier); outline-offset: 2px; } @media (hover: hover) { .ds-tabs [role=\"tab\"][aria-selected=\"false\"]:hover { color: var(--ink); } }"
+    },
+    {
+      "name": "Model Status Line",
+      "kind": "custom",
+      "refersTo": "button-small",
+      "description": "Background download of document mode models, with Pause and Cancel.",
+      "html": "<div class=\"ds-status\" role=\"status\"><span>Downloading the document mode models in the background: 32 of about 253 MB</span><progress max=\"1\" value=\"0.13\"></progress><button type=\"button\" class=\"ds-button-small\">Pause</button><button type=\"button\" class=\"ds-button-small\">Cancel</button></div>",
+      "css": ".ds-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 34px; color: var(--ink-2); font-variant-numeric: tabular-nums; } .ds-status span { min-width: 0; overflow-wrap: anywhere; } .ds-status progress { appearance: none; width: min(320px, 100%); height: 6px; border: 0; border-radius: 3px; background: var(--line); overflow: hidden; } .ds-status progress::-webkit-progress-bar { background: var(--line); } .ds-status progress::-webkit-progress-value { background: var(--glacier); } .ds-status progress::-moz-progress-bar { background: var(--glacier); } .ds-button-small { display: inline-flex; align-items: center; justify-content: center; min-width: 72px; min-height: 34px; padding: 5px 12px; border: 1px solid var(--line); border-radius: var(--radius, 8px); background: var(--paper); color: var(--ink); font: inherit; font-size: 0.9375rem; font-weight: 550; cursor: pointer; }"
+    },
+    {
+      "name": "Pane",
+      "kind": "card",
+      "refersTo": "pane",
+      "description": "Paper sheet on Ground for the page and the Markdown.",
+      "html": "<section class=\"ds-pane\"><p>Heat Flow in a Thin Rod</p></section>",
+      "css": ".ds-pane { display: flex; flex-direction: column; min-width: 0; background: var(--paper); color: var(--ink); border-radius: 12px; box-shadow: 0 1px 2px oklch(30% 0.04 250 / 0.06), 0 8px 24px oklch(30% 0.04 250 / 0.06); }"
+    },
+    {
+      "name": "Lit Block",
+      "kind": "custom",
+      "refersTo": "block-lit",
+      "description": "Signature: a preview block and its page region light together.",
+      "html": "<div class=\"ds-preview\"><p class=\"ds-block\" tabindex=\"0\">A copper rod 40 cm long is heated at one end.</p><p class=\"ds-block\" tabindex=\"0\">In this steady state the heat flow depends on its cross-section.</p></div>",
+      "css": ".ds-preview { line-height: 1.6; color: var(--ink); overflow-wrap: anywhere; } .ds-block { cursor: pointer; border-radius: 6px; margin-inline: -8px; padding-inline: 8px; transition: background-color 160ms cubic-bezier(0.2, 0.8, 0.2, 1); } .ds-block:focus-visible { background: var(--glacier-wash); outline: 2px solid var(--glacier); outline-offset: 0; } @media (hover: hover) { .ds-block:hover { background: var(--glacier-wash); } }"
+    },
+    {
+      "name": "Header Band",
+      "kind": "nav",
+      "refersTo": "header-band",
+      "description": "Band with the logo, name, tagline and project links.",
+      "html": "<header class=\"ds-band\"><div class=\"ds-brand\"><svg class=\"ds-mark\" viewBox=\"0 0 48 48\" aria-hidden=\"true\"><path d=\"M4 15V9a5 5 0 0 1 5-5h6M33 4h6a5 5 0 0 1 5 5v6M44 33v6a5 5 0 0 1-5 5h-6M15 44H9a5 5 0 0 1-5-5v-6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M24.00 20.40L24.00 10.80M24.00 15.40L21.05 13.34M24.00 15.40L26.95 13.34M20.88 22.20L12.57 17.40M16.55 19.70L13.29 21.22M16.55 19.70L16.24 16.11M20.88 25.80L12.57 30.60M16.55 28.30L16.24 31.89M16.55 28.30L13.29 26.78M24.00 27.60L24.00 37.20M24.00 32.60L26.95 34.66M24.00 32.60L21.05 34.66M27.12 25.80L35.43 30.60M31.45 28.30L34.71 26.78M31.45 28.30L31.76 31.89M27.12 22.20L35.43 17.40M31.45 19.70L31.76 16.11M31.45 19.70L34.71 21.22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.6\" stroke-linecap=\"round\"/></svg><div class=\"ds-brand-text\"><strong>snow-ocr</strong><p>Read an image or a PDF into Markdown here, and your file stays in this browser.</p></div></div><nav class=\"ds-links\"><a href=\"#\">GitHub</a><a href=\"#\">npm</a></nav></header>",
+      "css": ".ds-band { background: var(--band); color: var(--on-band); display: flex; flex-wrap: wrap; align-items: center; gap: 16px 32px; padding: 18px clamp(16px, 4vw, 40px); } .ds-brand { display: flex; align-items: center; gap: 14px; min-width: 0; flex: 1 1 420px; } .ds-mark { width: 40px; height: 40px; flex: none; color: oklch(80% 0.09 238); } .ds-brand-text { min-width: 0; } .ds-brand-text strong { display: block; font-size: 1.375rem; font-weight: 400; } .ds-brand-text p { margin: 2px 0 0; font-size: 0.9375rem; overflow-wrap: anywhere; } .ds-links { display: flex; flex-wrap: wrap; gap: 20px; } .ds-links a { color: var(--on-band); text-decoration: none; font-weight: 550; } .ds-links a:focus-visible { outline: 2px solid var(--on-band); outline-offset: 2px; } @media (hover: hover) { .ds-links a:hover { text-decoration: underline; } }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Snow field notebook",
+    "overview": "**Creative North Star: \"Snow field notebook\"**\n\nThe page and its reading are one object. The visitor sees a page on the left and its Markdown on the right, and a block of Markdown and its region on the page light together. The ground is cold white, the text is blue-black ink, one glacier blue marks actions, selection and the lit region, and a dark blue band holds the header.\n\nDensity is moderate: one toolbar, two status lines, two equal panes. There are no decorative elements. Every element on the page carries a control, a status, the page, or its Markdown.",
+    "keyCharacteristics": [
+      "One accent hue (glacier, hue 245) for actions, selection and the lit region.",
+      "Paper panes on a slightly darker ground, with a soft shadow and no border.",
+      "System sans for all interface and preview text; mono only for raw Markdown and code.",
+      "Three text tiers on the ground (Ink, Ink 2, Glacier Strong for links and the selected tab) and one on the band (On Band)."
+    ],
+    "rules": [
+      {
+        "name": "The One Blue Rule",
+        "body": "Glacier and its two variants are the only chromatic interface colours, apart from Danger for failure. Use them for actions, selection, progress, links and the lit region. The one other blue is the logo mark on the band (oklch(80% 0.09 238)).",
+        "section": "colors"
+      },
+      {
+        "name": "The Text Tier Rule",
+        "body": "Use two or three text colour tiers. On the ground they are Ink, Ink 2 and Glacier Strong (links, selected tab); on the band, On Band. Danger is a failure state, not a tier. Do not add more shades or opacity steps for text.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Method Rule",
+        "body": "Show each level of hierarchy with one method: size, weight, or colour. Never combine all three.",
+        "section": "typography"
+      },
+      {
+        "name": "The Mono Is Raw Rule",
+        "body": "Mono appears only where the text is raw Markdown or code. Do not use mono for labels, numbers or decoration.",
+        "section": "typography"
+      }
+    ],
+    "dos": [
+      "**Do** take every colour from the `:root` custom properties in `playground/app.css`.",
+      "**Do** separate sections with whitespace; put borders on controls only and dividers only between data rows.",
+      "**Do** put every hover style inside `@media (hover: hover)`, and give the block and region light a tap and focus equivalent.",
+      "**Do** follow Defensive CSS: wrapping flex rows, `min-width: 0` on text items, `minmax(0, 1fr)` tracks, min-height and min-width on buttons."
+    ],
+    "donts": [
+      "**Don't** use eyebrow labels, gradient text, decorative mono labels, or emoji as icons.",
+      "**Don't** use mono for anything except raw Markdown and code.",
+      "**Don't** add a second accent hue or a fourth text tier on the ground.",
+      "**Don't** wrap content in bordered containers."
+    ]
+  }
+}

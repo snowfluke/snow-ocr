@@ -7,3 +7,5 @@ bench/out/
 *.log
 .DS_Store
 .bin-build/
+# Impeccable runtime state: holds local paths, changes on every edit.
+.impeccable/hook.cache.json

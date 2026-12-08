@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "helvetica",
+        "createdAt": "2026-12-08T03:43:56.026Z",
+        "reason": "agent decision: assets/sample-page.html is an OCR test fixture imitating a printed textbook page, not a UI; Helvetica headings are typical of print"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "helvetica",
+        "createdAt": "2026-12-08T14:49:43.900Z",
+        "reason": "assets/sample-page.html is an OCR test fixture imitating a printed textbook page, not product UI"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "charter",
+        "createdAt": "2026-12-08T14:49:43.919Z",
+        "reason": "assets/sample-page.html is an OCR test fixture imitating a printed textbook page, not product UI"
+      }
+    ]
+  }
+}

@@ -1,0 +1,1041 @@
+# Fusion results on the Benchmars OCR set
+
+Scores are word F1 from `bench/benchmars-score.ts`, a replica of the
+Benchmars scorer fitted to its per-page numbers. Sections before "replica
+scorer fixed" used an older replica that rated the ppu engines 0.02 to 0.76
+points high; their projections are superseded by that section.
+
+Engine outputs are cached by `bench/run-engine.ts` on an Apple M1 (8 GB,
+Bun 1.4.2, onnxruntime-node 1.31.1). The benchmark ran on an NVIDIA GB10,
+so local text differs slightly from the published text.
+
+Run: `bun bench/fuse-experiment.ts` (add `SPLIT=even` or `SPLIT=odd` for the
+two halves, `GAPS=n` for the pages with the largest gap).
+
+## 2026-12-04, 85 scored pages
+
+| Pipeline | F1 | Recall | Precision |
+|---|---|---|---|
+| Paddle Document (v6 small), as is | 0.9059 | 0.9552 | 0.8802 |
+| + block rules (drop unread display formulas, chart text, figure text that is not prose) | 0.9332 | 0.9552 | 0.9207 |
+| + line vote against Indra and OCRia | 0.9362 | 0.9560 | 0.9255 |
+| + math variables marked as LaTeX on formula pages | 0.9402 | 0.9557 | 0.9329 |
+| + block arbitration (a region's reading replaced when two other engines agree better) | 0.9430 | 0.9603 | 0.9344 |
+| figure rule changed: keep figure text only when the figure covers 40% of the page (`FIG=area40`) | 0.9452 | 0.9601 | 0.9383 |
+| + tiny print: median Indra line under 10 px, page read by Indra at 2x (`TINY=page`) | 0.9534 | 0.9685 | 0.9435 |
+| Unlimited-OCR-2, Transformers (published) | 0.9440 | | |
+| Unlimited-OCR-2, SGLang (published) | 0.9573 | | |
+
+The first three steps were designed on the first 57 pages to finish; the
+other 28 pages acted as a held-out set and were harder (most of the gap to
+SGLang sat there). Halves for the final pipeline: 0.9450 on even pages
+(SGLang 0.9621) and 0.9616 on odd pages (SGLang 0.9527). Every step gains on
+both halves. The final pipeline is what `src/` implements; `bun bench/score-fusion.ts`
+reproduces 0.9534 from the cache with the SDK's own code.
+
+## Ceilings measured from the published outputs
+
+- Best whole-page output of the nine published ppu runs, picked per page with
+  the answer known: 0.9398. Choosing between engine outputs per page cannot win.
+- Union of Indra and Paddle Document small words with every wrong word
+  removed: 0.9853. Recall is not the limit; precision is.
+
+## Largest remaining losses
+
+- Dense newspaper pages: the Globe and Mail page (recall 0.78, SGLang 0.97).
+- Math pages: variables and expressions inside prose that the reference
+  marks as math (Putnam pages, precision 0.81 to 0.92 against 0.95 to 0.98).
+- Currency signs: the scorer pairs `$` as math in reference and output alike,
+  so prices delete prose between them (Boston Globe: 163 signs). Not fixed.
+
+## 2026-12-04, end to end through the SDK (`bun bench/run-sdk.ts`)
+
+Apple M1, 8 GB, CPU only. Every page goes through the worker pool, as a
+caller's file would.
+
+| Mode | Workers x threads | Word F1 | Recall | Precision | Median page | Slowest / median | Pages per min | Peak memory (all processes) |
+|---|---|---|---|---|---|---|---|---|
+| document | 2 x 4 | 0.9534 | 0.9685 | 0.9435 | 21.2 s | 7.7 | 3.31 | 2663 MiB |
+| document | 1 x 8 | 0.9513 | 0.9654 | 0.9438 | 18.5 s | 7.6 | 1.97 | 1755 MiB |
+| quick | 3 x 2 | 0.8972 | 0.9239 | 0.8848 | 1.3 s | 10.2 | 90.0 | 2802 MiB |
+
+The 1 x 8 run was made before a fix to the 2x upscale (a canvas drawn onto a
+canvas was scaled without smoothing); that cost 0.17 F1 on the Washington
+Post page and explains its lower score. Page times are measured inside a
+busy pool, so they are longer than single-page latency.
+
+Against the published Unlimited-OCR-2 scores (0.9440 Transformers, 0.9573
+SGLang): document mode is 0.94 points above Transformers and 0.39 points
+below SGLang under the replica scorer. The replica rates ppu-style output up
+to 0.76 points higher than the site, so the lead over Transformers is not
+established, and SGLang is not beaten.
+
+## 2026-12-04, after review fixes
+
+Region arbitration may no longer replace a region with an empty reading (it
+had emptied 5 regions, deleting 7 noise words). Score from the cache with the
+current code: 0.9533 (even half 0.9449, odd half 0.9614).
+
+Projected site score: the replica rates Paddle's published output 0.26 points
+higher than the site (0.8982 against 0.8956), and the local Paddle run scores
+0.77 points more than its published output (0.9059 against 0.8982). If both
+offsets carry over, 0.9533 becomes about 0.943, below both Unlimited-OCR-2
+entries.
+
+## 2026-12-04, second round (cache, `bun bench/score-fusion.ts`)
+
+| Change | F1 | Recall | Precision | Even half | Odd half |
+|---|---|---|---|---|---|
+| Before this round | 0.9533 | 0.9685 | 0.9432 | 0.9449 | 0.9614 |
+| + inline math: on a formula page, a line takes Indra's reading when Indra marks inline math | 0.9577 | 0.9676 | 0.9522 | 0.9510 | 0.9643 |
+| + no spaces inside Chinese text (between CJK characters, CJK punctuation and digits) | 0.9580 | 0.9677 | 0.9528 | 0.9510 | 0.9650 |
+| Unlimited-OCR-2, SGLang (published) | 0.9573 | | | 0.9621 | 0.9527 |
+
+Exam papers went from 0.9306 to 0.9615 (SGLang 0.9680). The inline-math rule
+refuses an Indra reading that keeps a `$` in its text: without that guard the
+rule scored 0.9298, because one unpaired `$` makes the scorer drop all the
+prose up to the next `$` (four Putnam pages fell by 0.36 to 0.81).
+
+Tried and not kept:
+
+| Change | F1 |
+|---|---|
+| Inline-math rule on every page, not only formula pages | 0.9576 |
+| Region arbitration with LaTeX removed from the readings | 0.9572 |
+| Insert Indra lines where Paddle read nothing inside a text block | 0.9568 to 0.9571 |
+| Drop blocks of role `other` | 0.9510 |
+| Drop footnotes | 0.9553 |
+
+The end-to-end SDK run was not repeated for this round; the two changes are
+pure functions of the same engine outputs, and the earlier run matched the
+cache score to 0.0001.
+
+## 2026-12-04, replica scorer fixed
+
+The site strips anything from a `<` to the next `>` as a tag, after math and
+across lines; the replica had stripped only real tags. With the fix the
+replica matches 932 of 933 published (engine, page) scores within 0.005
+(mean absolute error 0.00007, was 0.0039) and every engine's published mean
+within 0.0002. The old "replica rates ppu engines 0.02 to 0.76 points high"
+offset was this rule. The one page left is Indra on the 2009 Putnam
+solutions page 3 (replica 0.928, site 0.420); its cause is unknown.
+
+Re-scored with the fixed replica, the fusion is unchanged: 0.9580 (even
+0.9510, odd 0.9650). Local engine runs against their published text, both
+under the fixed replica: Paddle Document small 0.9032 against 0.8956 (+0.76),
+Indra 0.8875 against 0.8912 (-0.37). The published Paddle text differs from
+the local run on all 85 pages with the same package version (6.8.0, CPU);
+the cause is unknown.
+
+Projected site score, in points: if Paddle's run offset carries over in
+full, 95.80 - 0.76 = 95.04; if no offset carries over, 95.80. Transformers is
+94.40 and SGLang 95.73, so the projection is above Transformers in both
+cases and below SGLang in the first.
+
+## 2026-12-05, OCRia removed
+
+Ablation on the cache, each part removed from the full pipeline (F1, all /
+even / odd):
+
+| Removed | All | Even | Odd |
+|---|---|---|---|
+| nothing (Paddle + Indra + OCRia) | 0.9580 | 0.9510 | 0.9650 |
+| region arbitration | 0.9576 | 0.9515 | 0.9636 |
+| line vote | 0.9567 | 0.9510 | 0.9623 |
+| arbitration and line vote | 0.9554 | 0.9507 | 0.9600 |
+| inline math | 0.9507 | 0.9392 | 0.9620 |
+| tiny-print rule | 0.9498 | | |
+| OCRia | 0.9588 | 0.9538 | 0.9638 |
+
+Without OCRia, region arbitration has no third reader to judge and can never
+switch, and the line vote reduces to "Indra's word breaks when the characters
+match" (`src/fusion/word-breaks.ts`). The code now does exactly that; the
+cache score is 0.9588 (even 0.9538, odd 0.9638).
+
+Cost of OCRia, `bun bench/profile-document.ts` (13 pages, one worker, 8
+threads, Apple M1, three runs each, under background load from macOS
+services):
+
+| | Peak RSS (MiB) | OCRia ms per page | Page mean (ms) |
+|---|---|---|---|
+| with OCRia | 1913, 2440, 1917 | 549, 672, 599 | 10106, 12933, 11764 |
+| without | 2184, 2283, 1879 | | 9802, 10259, 11948 |
+
+OCRia took 5 to 6% of each page. Its memory cost is smaller than the spread
+between runs of the same setup. The document worker budget was raised from
+2500 to 2700 MiB because one run peaked at 2440 MiB.
+
+Projected site score, in points: 95.88 - 0.76 = 95.12 if Paddle's run offset
+carries over, 95.88 if not (SGLang 95.73).
+
+## 2026-12-05, stage-by-stage study (in progress)
+
+Goal: choose each stage (orientation, layout, detection, recognition, inline
+math, display formulas, tables) on its own merits, not one engine per page.
+
+### Cost of each stage
+
+Paddle Document, v6-small, `bun bench/profile-paddle-stages.ts` (13 pages,
+process CPU time, by switching one stage off at a time; the parts overlap):
+(These ran one process with 8 ONNX threads, which costs about 2.2 times the
+CPU of 4 threads on the M1; see "Threads per worker" below. The shares
+between stages may still hold; the absolute figures do not.)
+
+| Stage | CPU s per page |
+|---|---|
+| Whole pipeline | 105.0 (the site publishes 104.2) |
+| Formulas (pix2text-mfr) | 62.8 |
+| Orientation (page classifier about 0.1 s, the rest line orientation) | 29.1 (one run; not confirmed, see below) |
+| Detection + recognition | 25.9 |
+| Layout + assembly | 11.2 |
+| Tables (SLANet_plus) | 2.0 |
+
+Indra, its own timings on all 86 pages (wall ms): recognition 638 (math
+included), orientation 135, detection 70, tables 32, reading order 19.
+
+### Stages measured without word F1
+
+- Page orientation (`bench/orientation-test.ts`, 86 pages x 4 turns): Paddle
+  PP-LCNet_x1_0_doc_ori 99.4% correct at 101 CPU ms, Indra orient 91.9% at
+  173 CPU ms (it says "upright" for 25 turned pages). Paddle's classifier wins.
+- Inline math (`bench/inline-math-quality.py`, 1,116 reference formulas on 44
+  pages, mean normalized edit distance, lower is better): Paddle (pix2text-mfr)
+  0.590, Indra 0.534, fused output 0.286.
+- Not measurable on this set: display-formula LaTeX (the references hold 26
+  display formulas, all on one page), table structure (the site's table metric
+  counts words only; Paddle 0.983, Indra 0.984), reading order (no fit of the
+  site's `ned` came within 0.05).
+
+### Seam
+
+`bench/run-composed.ts` replaces Paddle's private `readDocumentText` to swap
+the detector and recognizer while every other stage stays Paddle's. Check:
+Paddle detector + recognizer through the seam reproduced the saved results on
+13 of 13 pages, character for character. Box conversion between the engines
+uses offsets measured on 5,369 matched lines (Paddle box 1.48 x Indra's
+height; 0.27 above, 0.21 below, 0.40 / 0.41 at the sides). The README value
+of 1.8 x cut descenders ("May" read "Mav") and cost 1.35 points on 29 pages.
+
+### Formula reading off
+
+| Pipeline | All | Even | Odd |
+|---|---|---|---|
+| Current (formulas on) | 0.9588 | 0.9538 | 0.9638 |
+| Formulas off, as first run | 0.9292 | 0.9242 | 0.9341 |
+| + layout's display formulas count toward a formula page | 0.9470 | 0.9377 | 0.9562 |
+| + word breaks refuse Indra text with `$` | 0.9474 | 0.9386 | 0.9560 |
+| + literal `<` written as `&lt;` | 0.9532 | 0.9503 | 0.9560 |
+
+The last three are fixes in `src/`; on the current pipeline they leave the
+score at 0.9588. Formulas off costs 0.56 points and saves about 60% of
+Paddle's CPU, and loses display-formula LaTeX unless another reader supplies it.
+
+Detector and recognizer candidates run with formulas off and are compared
+with the formula-off base (0.9532).
+
+### Detector and recognizer candidates (formulas off; base 0.9532 / 0.9503 / 0.9560)
+
+| Candidate | All | Even | Odd |
+|---|---|---|---|
+| Paddle detection + Indra recognition | 0.9400 | 0.9442 | 0.9359 |
+| Indra detection + Paddle recognition | **0.9558** | 0.9520 | 0.9596 |
+| Indra detection + Indra recognition | 0.9488 | 0.9444 | 0.9530 |
+| Line orientation off | **0.9538** | 0.9505 | 0.9569 |
+| Paddle space recovery on | 0.9486 | 0.9431 | 0.9540 |
+| PP-OCRv6 tiny (detection and recognition) | 0.9471 | 0.9414 | 0.9527 |
+
+Wall times are not comparable between candidates: two other sessions and
+macOS services loaded the machine (load average 14 to 26) and the load moved
+over the hours of the runs. Cost is measured separately with CPU time.
+
+### Display formulas (`bench/formula-test.ts`, OmniDocBench)
+
+315 display formulas on 40 English pages that are not Benchmars pages, each
+read from its annotated box; mean normalized edit distance of the LaTeX.
+
+| Reader | NED | Empty readings | CPU per formula |
+|---|---|---|---|
+| Paddle pix2text-mfr | 0.177 | 25 | 25.5 s |
+| Indra math | 0.489 | 0 | 0.49 s |
+
+pix2text-mfr wins display formulas; Indra wins inline math (section above).
+
+### Tables (`bench/run-tables.ts`, `bench/table-teds.py`, OmniDocBench)
+
+54 reference tables on 40 English pages (not Benchmars pages). TEDS matches
+each reference table to the reader's most similar table on the page;
+unmatched reference tables score 0. CPU is the whole page read (formulas off).
+
+| Reader | TEDS | TEDS-S | Tables output | CPU s per page |
+|---|---|---|---|---|
+| Paddle SLANet_plus | 0.680 | 0.831 | 51 | 44.1 |
+| Paddle accurate (SLANeXt_wired + RT-DETR-L, +497 MB) | 0.688 | 0.840 | 51 | 52.0 |
+| Indra table models | 0.661 | 0.779 | 75 | 4.5 |
+
+SLANet_plus kept: accurate mode gains under one point for 497 MB more model.
+
+### Result: the stage winners combined
+
+`c-combo`: Indra's detector, Paddle's v6-small recognizer, no line
+orientation; page orientation, layout, tables and formulas stay Paddle's.
+This is what `src/` now runs (`src/engines/text-source.ts`); the src path
+reproduced the bench run on 13 of 13 pages, character for character.
+
+| Pipeline | All | Even | Odd |
+|---|---|---|---|
+| Before the stage study | 0.9588 | 0.9536 | 0.9638 |
+| Stage winners combined | **0.9609** | 0.9540 | 0.9677 |
+| Same, formulas off | 0.9561 | 0.9522 | 0.9599 |
+| Same, formulas off, v6-medium recognizer | 0.9569 | 0.9575 | 0.9563 |
+| Unlimited-OCR-2, SGLang (published) | 0.9573 | 0.9621 | 0.9527 |
+
+v6-medium: the halves disagree (+0.53, -0.36), so no clear gain at about 3x
+the recognizer cost; v6-small kept.
+
+CPU per page, Paddle part plus Indra's detection (`bun bench/profile-paddle-stages.ts
+full shipped`, two runs, 13 pages): before 75.9 and 92.8 s, after 82.3 and
+87.0 s. Repeats of one setup differ by more than the setups do, so no saving
+is shown. The earlier 29 s figure for line orientation came from one run
+under load and is withdrawn.
+
+## 2026-12-05, ppu-paddle-ocr 6.9.0 and PP-DocLayoutV4
+
+6.9.0 adds PP-DocLayoutV4 as an opt-in layout model; V3 stays its default.
+With V3, 6.9.0 runs the same code path as 6.8.0 (the release changes only
+the V4 decoder and the REST server). `bun bench/run-composed.ts c-combo-v4`:
+the shipped configuration with V4 (134 MB, bench/data/models) as the layout.
+
+| Layout | All | Even | Odd |
+|---|---|---|---|
+| PP-DocLayoutV3 (shipped) | **0.9609** | 0.9540 | 0.9677 |
+| PP-DocLayoutV4 | 0.9571 | 0.9515 | 0.9625 |
+
+Five pages gain more than 0.01 and five lose more than 0.01. Three pages
+carry the loss (-0.45 points of the -0.38):
+
+- WSJ newspaper, -0.186: V4 drops one headline token, `\$13B`. The page then
+  has an odd number of `$`, and the scorer deletes the text between each pair
+  of `$` (escaped or not), so different spans vanish. A scorer effect.
+- page-b2cc5729, -0.111: V4 reads ten display formulas that V3 left as one
+  unread text block of garbled characters. The reference omits those
+  equations, so the correct LaTeX counts as extra words. V4 is better here.
+- Textbook page 13, -0.083: V4 misses the title "Revision 1". A real miss.
+
+The other 82 pages net +0.06 points (-0.38 + 0.45, in points of the mean). V3 kept: V4 is
+not better on this set, it is 134 MB, and the ppu-paddle-ocr 6.9.0 release
+notes measure V4 19.1 points lower on olmOCR-bench tables.
+
+### CPU per page on a quiet machine
+
+`bun bench/profile-paddle-stages.ts full shipped shippedV4`, 12 timed pages,
+Paddle part plus Indra's detector, load average 6 to 7, two runs:
+
+| Config | ONNX threads | CPU s per page | Wall s per page |
+|---|---|---|---|
+| Old (Paddle detector, line orientation on) | 4 | 26.8, 29.0 | 6.5, 7.0 |
+| Shipped (Indra detector, no line orientation) | 4 | 27.9, 29.1 | 6.8, 7.2 |
+| Shipped with V4 | 4 | 28.9, 28.8 | 7.0, 7.0 |
+
+The three cost the same within 2 s. The stage changes neither save nor cost
+CPU: Indra's detector adds about what line orientation took away.
+
+### Threads per worker
+
+Shipped with V4, same 12 pages, one process:
+
+| intraOpNumThreads | CPU s per page | Wall s per page |
+|---|---|---|
+| 0 (ONNX Runtime chooses) | 26.2 | 6.4 |
+| 4 | 29.9 | 7.4 |
+| 8 | 66.3 | 9.0 |
+
+8 threads on the M1 (4 performance + 4 efficiency cores) cost 2.2 times the
+CPU of 4 (66.3 / 29.9) and were slower. The SDK gave a single worker all 8;
+`src/device/profile.ts` now caps a worker at 4 threads. Every earlier CPU
+figure in this file came from 8 threads, including the inconclusive
+"75.9 and 92.8 s" comparison above.
+
+### End to end through the SDK (`bun bench/run-sdk.ts document`, 6.9.0)
+
+| Pool | F1 | Wall | CPU (user + sys) | Median page | Pages/min | Peak memory |
+|---|---|---|---|---|---|---|
+| 2 workers x 4 threads (shipped) | 0.9609 | 773 s | 5,049 s | 10.6 s | 6.7 | 2,521 MiB |
+| 2 workers x ONNX Runtime default | 0.9609 | 724 s | 4,963 s | 9.7 s | 7.1 | 2,679 MiB |
+
+The SDK reproduces the cache score exactly. The second pool is 6% faster
+on one run each; repeats of one profiler config differed by up to 8% (26.8
+and 29.0 s), so the shipped split stays. 58.7 CPU s per page (5,049 / 86) for the whole pipeline: Paddle,
+Indra's full reading, fusion and the 2x Indra pages.
+
+### Quick mode (`bun bench/run-sdk.ts quick`, 3 workers x 2 threads)
+
+The old README row (0.8972) was scored before the replica fix. Under the
+fixed replica, quick mode's output (Indra's own Markdown) scored 0.8912, the
+same as cached Indra with the 2x rule. Indra's Markdown kept 37 bare `<` on
+9 pages, which the scorer reads as tags; snow-ocr's text rules were not
+applied to it. `tidyIndraMarkdown` (src/page/markdown.ts) now applies them
+outside math and Indra's table tags:
+
+| Indra Markdown | All | Even | Odd |
+|---|---|---|---|
+| As Indra writes it | 0.8912 | 0.8742 | 0.9077 |
+| `<` as `&lt;` | 0.8969 | 0.8859 | 0.9077 |
+| Plus the CJK spacing rule (shipped) | **0.8971** | 0.8859 | 0.9080 |
+
+SDK run: F1 0.8971, median page 1.04 s, 116 pages/min, 44.5 s wall, 224 CPU
+s (2.6 per page), peak memory 3,058 MiB (2,616 on the run before, same code
+path without the fix). Document mode on the cache: 0.9609 / 0.9539 / 0.9677
+(7 tiny-print pages use the same function).
+
+## 2026-12-05, Windows laptop (MSI GF63 Thin "NakaNino")
+
+Intel Core i5-11400H (6 cores, 12 threads), 16 GB, NVIDIA RTX 3050 Laptop
+(4 GB, driver 610.78) and Intel UHD, Windows 11 build 26200, Bun 1.4.5,
+onnxruntime-node 1.31.1. Its ONNX Runtime offers cpu, dml (DirectML) and
+webgpu; no CUDA.
+
+### GPU: DirectML removed from auto-detection
+
+| Engine | Provider | ms per page | Text |
+|---|---|---|---|
+| Indra (6 pages) | CPU, 4 threads | 1,224 | 30,406 chars |
+| Indra | DirectML adapter 0 (Intel UHD) | 5,827 | same |
+| Indra | DirectML adapter 1 (RTX 3050, 2,465 MiB) | 3,729 | same |
+| Paddle document (5 pages) | CPU, 4 threads | 6,798 | 29,953 chars |
+| Paddle document | DirectML adapter 1 (RTX 3050) | 10,641 | 8,290 chars |
+
+Paddle's text detector fails on DirectML (MaxPool node, "The parameter is
+incorrect"); Paddle logs it and returns no lines, so 72% of the text was lost
+with no error to the caller. Auto mode had picked adapter 0, the Intel GPU:
+quick mode read 4.2 pages/min (median 19.5 s, peak 9,187 MiB) against 50.5
+on the CPU, same F1. `detectGpu` now counts only CUDA on Linux, so Windows
+runs on the CPU.
+
+### CPU pool size (`EVERY=4 GPU=0 bun bench/run-sdk.ts <mode> <workers>`, 22 pages, one run each)
+
+| Mode | Workers x threads | Pages/min | Median page | Peak memory |
+|---|---|---|---|---|
+| quick | 2 x 4 | 37.3 | 1.5 s | 2,080 MiB |
+| quick | 3 x 4 | 37.3 | 2.2 s | 2,947 MiB |
+| quick | 4 x 3 | 34.4 | 2.8 s | 3,041 MiB |
+| quick | 6 x 2 (auto) | 45.0 | 3.0 s | 4,144 MiB |
+| quick | 8 x 1 | 40.2 | 3.4 s | 4,899 MiB |
+| document | 2 x 4 | 8.9 | 8.4 s | 5,597 MiB |
+| document | 3 x 4 | 10.6 | 10.6 s | 7,460 MiB |
+| document | 4 x 3 | 12.4 | 12.7 s | 9,131 MiB |
+| document | 5 x 2 (auto) | 12.1 | 16.4 s | 10,472 MiB |
+
+The automatic sizes are the best or within 3% of it. Three runs of quick
+6 x 2 gave 50.5, 45.0 and 64.2 pages/min, so differences under about 20%
+are inside this machine's spread. Scores on these pages are identical to the
+Mac's SDK output: quick 0.8418, document 0.9665.
+
+### CUDA in WSL2 (same laptop, Ubuntu 24.04, 8 threads and 7.7 GB given to WSL)
+
+Setup: Windows features Virtual Machine Platform and WSL (they stayed
+"Staged" until paused Windows Update was resumed), CUDA 13.3 runtime,
+cuBLAS, cuFFT, cuRAND and cuDNN 9 from NVIDIA's apt repositories. ONNX
+Runtime 1.31.1's provider (`libonnxruntime_providers_cuda.so`, from the
+"cuda12" NuGet package) links CUDA 13, not 12. Bun skips onnxruntime-node's
+install script, so the provider has to be fetched with
+`ONNXRUNTIME_NODE_INSTALL=cuda12 bun node_modules/onnxruntime-node/script/install.js`.
+With the CUDA 12 libraries only, the provider failed to load and ONNX
+Runtime ran on the CPU without an error reaching snow-ocr.
+
+`detectGpu` finds the GPU ("NVIDIA GeForce RTX 3050 Laptop GPU"). Engines
+alone, 6 timed pages, one run each:
+
+| Engine | Device | Wall ms/page | CPU ms/page | GPU memory |
+|---|---|---|---|---|
+| Indra | CPU | 1,005 | 4,793 | 0 |
+| Indra | CUDA | 1,814 | 2,187 | 2,333 MiB |
+| Paddle document | CPU | 5,072 | 24,514 | 0 |
+| Paddle document | CUDA | 4,541 | 21,087 | 1,169 MiB |
+
+Two Paddle models fail to start on CUDA (`unsupported conv activation mode
+"HardSigmoid"` in ONNX Runtime's fused convolution) and run on the CPU; the
+text is unchanged.
+
+Through the SDK, 22 pages (`EVERY=4`, `/mnt/c/Users/PPU/wsl-e2e.sh`):
+
+| Run | Pages/min | Median page | F1 | GPU use |
+|---|---|---|---|---|
+| Document, 2 CUDA workers (auto) | 6.4 | 16.6 s | 0.9664 | mean 12%, 3,958 of 4,096 MiB |
+| Document, 1 CUDA worker | 7.9 | 5.2 s | 0.9664 | mean 8%, 3,957 MiB |
+| Document, 2 CPU workers | **10.2** | 7.9 s | 0.9665 | none |
+| Quick, 2 CUDA workers (auto) | 9.2 | 2.8 s | 0.8421 | mean 71% |
+| Quick, 2 CPU workers | **50.6** | 1.4 s | 0.8418 | none |
+
+On this GPU, CUDA is slower in both modes. A likely cause (not confirmed):
+ONNX Runtime's CUDA provider searches for the fastest convolution method on
+each new input shape by default, and text lines come in many shapes; the
+Node binding accepts only `deviceId` for CUDA, so the search cannot be
+turned off from snow-ocr. Native Windows on the CPU (5 x 2) read the same
+pages at 12.1 pages/min.
+
+## 2026-12-05, speed: stage by stage (target: SGLang's 29.1 pages/min on the M1)
+
+SGLang's 29.1 is its batch figure (32 requests at once on a GB10 GPU); one
+page at a time it reads 5.4 pages/min. The ppu engines' published batch
+figures come from the GB10's 20 CPU cores (pool 10 x 2).
+
+### Where the time goes (`bun bench/profile-stage-cpu.ts`, 12 pages, one process)
+
+| Stage | CPU s/page, 4 threads | CPU s/page, 1 thread |
+|---|---|---|
+| Formulas (pix2text-mfr, 8.4 per page) | 12.0 | 6.9 |
+| Paddle line recognition (91.6 lines, batches of 6) | 9.3 | 5.0 |
+| Paddle layout (PP-DocLayoutV3) | 3.6 | 2.3 |
+| Indra, whole page | 2.5 | 1.2 |
+| Indra detection for Paddle, orientation, tables | 0.3 | 0.1 |
+| Total (wall) | 27.9 (7.0 s) | 15.5 (15.5 s) |
+
+ONNX Runtime's spinning threads make 4 threads cost 1.8 times the CPU of 1
+thread for a 2.2x speed-up. The formula reader decodes without a key-value
+cache (`bench/profile-formula.ts`): encoder 540 ms per formula, decoder 21.8
+steps of 30 ms.
+
+### Designs compared offline (85 pages)
+
+| Design | F1 | Where it fails |
+|---|---|---|
+| Indra alone (quick) | 0.8934 | its layout reads a math paragraph as a table; dropped `$` (10 pages hold 5.3 of the 6.4 points) |
+| OCRia alone | 0.8592 | no math reader; Indra beats it on 38 pages, it beats Indra on 10 |
+| Paddle-first, fused (shipped) | 0.9609 | |
+
+OCRia as a middle tier for lines Indra is unsure of: at best 2% fewer lines
+for Paddle and -0.03 points (`OCRIA_MIN=0.99 bun bench/route-experiment.ts`).
+
+### Recognition routing (`bun bench/route-experiment.ts`)
+
+| Indra's reading kept at confidence >= | Lines left to Paddle | All | Even | Odd |
+|---|---|---|---|---|
+| never (shipped) | 100% | 0.9609 | 0.9539 | 0.9677 |
+| 0.98 | 43.1% | 0.9611 | 0.9546 | 0.9675 |
+| 0.97 | 29.9% | 0.9616 | 0.9553 | 0.9677 |
+| 0 | 21.1% | 0.9599 | 0.9534 | 0.9661 |
+
+### Formulas
+
+With formula reading off the output has no `$`, so inline math reads as
+extra words (precision 0.952 to 0.745 on a calculus slide). Of 697 formula
+readings on 79 pages, 418 are inline formulas in lines Indra also read with
+`$...$`; the fusion replaces those lines anyway. 109 are display formulas,
+75 are inside tables (where Indra's math has unpaired `$`), 95 other inline.
+Counting Indra's inline math toward a math page: shipped cache 0.9607
+(-0.02), formulas-off cache 0.9572 (+0.11).
+
+### Assisted pipeline (`THREADS=1 bun bench/run-assisted.ts a-assist`)
+
+`src/engines/indra-assist.ts`: Indra's reading kept at confidence >= 0.97,
+pix2text-mfr skips inline formulas inside a line Indra read with `$...$`
+(not in tables), and Indra's math counts toward a math page.
+
+| Pipeline | All | Even | Odd | CPU s/page, 1 thread |
+|---|---|---|---|---|
+| Shipped | 0.9609 | 0.9539 | 0.9677 | ~15.5 |
+| Assisted | **0.9624** | 0.9573 | 0.9674 | **10.76** |
+
+### Formula decoding (`THREADS=1 bun bench/formula-speed.ts`, 315 OmniDocBench display formulas)
+
+| Decoder | Edit distance | Identical to ppu | Empty | CPU ms/formula |
+|---|---|---|---|---|
+| ppu-paddle-ocr 6.9.0 (no key-value cache) | 0.1765 | | 25 | 4,838 |
+| strangelab/pix2text-mfr-onnx-cache (fp32, merged cached decoder) | 0.9995 | 25 | 314 | 744 |
+| allahurodrigues/pix2text-mfr-int8-kv (int8, cached) | **0.1754** | 223 | 25 | **320** |
+
+The merged fp32 decoder returned empty readings in this harness (a bug in
+the loop for merged decoders, not debugged; the int8 export is faster and as
+accurate). Both re-export breezedeus/pix2text-mfr revision bea257ed, the
+checkpoint ppu-paddle-ocr ships (its encoder and decoder hashes match).
+`src/engines/formula-decoder.ts` installs the int8 one; `model-files.ts`
+fetches it from a pinned revision and checks SHA-256.
+
+Assisted pipeline with int8 formulas: F1 0.9624 / 0.9573 / 0.9674 (same as
+fp32), 5.64 CPU s/page at 1 thread (from 10.76).
+
+### ONNX Runtime thread spinning (4 threads, 13 pages, one process)
+
+| Spinning | CPU s/page | Wall s/page |
+|---|---|---|
+| on (ONNX Runtime default) | 9.80 | 2.49 |
+| off (`session.intra_op.allow_spinning = "0"`) | 7.48 | 2.45 |
+
+### Pool size on the M1 (`EVERY=2 bun bench/run-sdk.ts document <workers>`, 43 pages)
+
+| Workers x threads | Spinning | Pages/min | Median page | Peak memory | CPU s/page |
+|---|---|---|---|---|---|
+| 1 x 4 | on | 19.7 | 2.3 s | 3,221 MiB | 11.9 |
+| 2 x 4 | on | 22.5 | 4.0 s | 3,200 MiB | 17.0 |
+| 3 x 2 | on | 23.9 | 5.7 s | 3,418 MiB | 13.6 |
+| 4 x 2 | on | 22.5 | 7.5 s | 3,743 MiB | 15.9 |
+| 2 x 4 | off | **26.3** | 3.3 s | 2,778 MiB | 11.8 |
+| 3 x 2 | off | 23.2 | 5.8 s | 3,358 MiB | 12.4 |
+| 4 x 2 | off | 22.1 | 7.7 s | 3,593 MiB | 14.1 |
+| 5 x 1 | off | 19.5 | 10.6 s | 2,540 MiB | 12.7 |
+| 6 x 1 | off | 15.2 | 16.6 s | 2,314 MiB | 16.2 |
+| 8 x 1 | off | 12.6 | 29.2 s | 2,864 MiB | 19.0 |
+
+All runs F1 0.9573 (the even half). Full 86 pages, 2 x 4, spinning off:
+**24.4 pages/min**, F1 0.9624 (same as the cache run), median 3.9 s, peak
+3,121 MiB, 13.1 CPU s/page. Before this study: 6.7 pages/min.
+
+### Stages left (`THREADS=1 bun bench/profile-stage-cpu.ts`, the src pipeline)
+
+| Stage | CPU s/page |
+|---|---|
+| Paddle layout (PP-DocLayoutV3) | 2.30 |
+| Paddle line recognition (routed lines) | 1.28 |
+| Indra, whole page | 1.12 |
+| Formulas (int8, 2.1 per page) | 0.49 |
+| Indra detection for Paddle, tables, orientation | 0.11 |
+| Total | 5.32 |
+
+### Layout model speed and int8 (1 thread)
+
+| Layout model | ms/page | F1 (all / even / odd) |
+|---|---|---|
+| PP-DocLayoutV3 fp32 | 2,319 | 0.9624 / 0.9573 / 0.9674 |
+| V3, mask output pruned (19 of 1,318 nodes) | 2,253 | same on 13 pages |
+| V3 int8 dynamic (MatMul + Conv) | 910 | 0.9532 / 0.9459 / 0.9603 |
+| V3 int8 static, per-channel, calibrated on 40 OmniDocBench pages (Conv) | 943 | 0.9531 / 0.9488 / 0.9573 |
+| PP-DocLayoutV4 fp32 | 2,087 | (see the V4 section: -0.38) |
+
+Both int8 layout models lose about 0.9 points on both halves; rejected.
+PP-DocLayoutV4 has 6 outputs; ppu-paddle-ocr 6.9.0 reads output 0 (boxes)
+and 2 to 4 (reading order), not output 5 ([N, 5], likely the page-geometry
+head). Benchmars' word F1 sees neither reading order nor page geometry.
+
+## 2026-12-06, distorted pages (`bun bench/distort.ts`, `bun bench/run-distorted.ts <kind> <variant>`)
+
+The 86 Benchmars pages, distorted with a fixed seed per page, scored with
+the same references: rot5 / rot15 / rot90 (turned on white), persp (camera
+tilt, corners in by 4 to 9%, 3 degree turn), photo (persp plus page curl,
+uneven light, a grey desk, 0.8 px blur, noise, JPEG 70). Synthetic: no real
+curl, glare or moire, and the photo set keeps the original 1,000 px width,
+so newspaper print ends up a few pixels high (harsher than a phone photo).
+
+### Before: Paddle's deskew
+
+| Set | base | V4 layout | unwarp | line orientation | Indra only |
+|---|---|---|---|---|---|
+| flat | 0.9624 | | | | |
+| rot5 | 0.9373 | 0.9322 | | | |
+| rot15 | 0.8829 | 0.8791 | | 0.8827 | |
+| rot90 | 0.9527 | 0.9470 | | | |
+| persp | 0.8273 | 0.8238 | 0.8352 | | |
+| photo | 0.6433 | 0.6455 | 0.8032 | 0.6432 | 0.6923 |
+
+Six pages scored 0.000 when turned 15 degrees (four of them newspapers, two
+also at 5 degrees): Paddle's deskew measured a 15 degree page as -45 and
+turned it to where the layout model found no blocks. Indra measured the same
+page as 15 degrees. Line orientation changed nothing; V4 did not help (ppu
+6.9.0 does not use its page-geometry output).
+
+### After: straightened with Indra's tilt, Paddle's deskew off (src)
+
+`readPage` turns a page Indra finds tilted by 1 degree or more back by that
+angle (`untilted` in src/engines/indra.ts) and reads it again with Indra, so
+both engines share one upright frame; quarter turns stay with Paddle.
+
+| Set | base | unwarp | V4 | V4 + unwarp |
+|---|---|---|---|---|
+| flat | 0.9624 | 0.9388 | | |
+| rot5 | 0.9524 (+1.5) | | | |
+| rot15 | 0.9527 (+7.0) | 0.9225 | | |
+| rot90 | 0.9527 | | | |
+| persp | 0.9074 (+8.0) | 0.9174 | | |
+| photo | 0.6742 (+3.1) | 0.8207 | 0.6742 | 0.8320 |
+
+Unwarp (UVDoc) gains 14.7 points on photos and costs 2.4 on flat pages and
+3.0 on turned ones, so it needs a gate that says a page is photographed.
+Not built: a gate tuned on this synthetic set would learn the generator's
+grey desk. PP-DocLayoutV4's page-geometry output is the natural gate.
+
+Photo losses with unwarp: newspapers 5.1 of the 14.2 points (print too
+small, see above); one page reads as nothing because Paddle's orientation
+classifier turned it a quarter turn (1 of 86 photo pages; 0 of 86 flat and
+0 of 86 perspective pages). Indra and Paddle agree on 84 of 86 quarter-turned
+pages (Indra reports the opposite direction); a both-must-agree rule would
+fix that page but Indra called 25 of 344 turned pages upright earlier.
+
+### Full runs with the final code (`bun bench/run-sdk.ts document`, 2 x 4, 86 pages)
+
+| Run | Pages/min | Median page | CPU s/page | F1 |
+|---|---|---|---|---|
+| before straightening, after hours of runs | 24.4 | 3.9 s | 13.1 | 0.9624 |
+| final code, right after | 21.0 | 4.5 s | 15.2 | 0.9624 |
+| final code, right after | 19.4 | 4.7 s | 16.5 | 0.9624 |
+| final code, after 10 minutes idle | **27.8** | 3.4 s | 11.4 | 0.9624 |
+
+No flat page has an Indra tilt of 1 degree or more, so straightening did not
+run on them; the spread is the fanless MacBook Air (MacBookAir10,1) slowing
+under long load, with 3 GB of swap in use. SGLang publishes 29.1 (batch of
+32 on a GB10 GPU) and 5.4 one page at a time.
+
+## 2026-12-07, pages Indra reads alone (`bun bench/page-gate.ts`, src/read/page-route.ts)
+
+Quick mode (Indra only) scored 0.8971 on the flat pages, but per page it was
+within 0.01 of the full pipeline on 47 of 85 scored pages. Choosing the better
+reading per page by hand keeps 0.9624, so the full pipeline is wasted on about
+half the pages. The losses come from pages with math or currency (`$` in an
+Indra line) and pages where Indra is unsure of many lines.
+
+Rule: Indra alone reads a page when no line has `$` and fewer than a share of
+its lines are below confidence 0.97 (the threshold recognition routing uses).
+
+| Unsure share below | Pages Indra alone | F1 even half | F1 odd half | F1 all |
+|---|---|---|---|---|
+| (no routing) | 0 | 0.9582 | 0.9667 | 0.9624 |
+| 0.2 | 31 | 0.9578 | 0.9666 | 0.9621 |
+| **0.3** | **34** | 0.9578 | 0.9666 | 0.9621 |
+| 0.35 | 36 | 0.9578 | 0.9662 | 0.9620 |
+| 0.4 | 39 | 0.9575 | 0.9662 | 0.9618 |
+| 0.5 | 41 | 0.9567 | 0.9662 | 0.9614 |
+| 0.3, and no HTML table | 22 | 0.9581 | 0.9668 | 0.9624 |
+
+The thresholds come from the same 85 pages they are scored on; the two halves
+agree, which is the only check against fitting to them. The SDK run sent
+29 pages to Indra alone and 7 tiny-print pages to Indra at 2x as before; the
+offline count of 34 did not leave out the tiny-print pages.
+
+Throughput, NakaNino (i5-11400H, 6 cores, 12 threads; `GPU=0 bun bench/run-sdk.ts document`, 5 workers x 2 threads, 86 pages, runs in this order):
+
+| Run | Routing | Pages/min | Median page | F1 |
+|---|---|---|---|---|
+| 1 | on (first run also fetched the int8 formula model) | 36.5 | 4.5 s | 0.9621 |
+| 2 | off | 37.3 | 5.5 s | 0.9624 |
+| 3 | on | 44.2 | 4.4 s | 0.9621 |
+| 4 | off | 38.6 | 5.5 s | 0.9624 |
+| 5 | on | 45.0 | 4.6 s | 0.9621 |
+
+Runs 3 and 5 against 2 and 4: (44.2 + 45.0) / 2 = 44.6 against
+(37.3 + 38.6) / 2 = 37.95, so +17.5%. Peak memory 11.3 GB for 5 workers.
+
+M1, one run right after other runs (warm): 25.5 pages/min, 10.0 CPU s per
+page ((747.5 user + 114.4 sys) / 86) against 11.4 cold without routing,
+peak memory 2417 MiB against 3321. Not a fair pages/min comparison; a cold
+run is still to do.
+
+Distorted sets with routing (NakaNino; flat scores are identical on both machines):
+
+| Set | Before routing | With routing |
+|---|---|---|
+| photo | 0.6742 | 0.6762 |
+| persp | 0.9074 | 0.9078 |
+| rot15 | 0.9527 | 0.9533 |
+
+## 2026-12-07, scanned PDF pages through the page reader
+
+`readPdfDocument` used to let Paddle read every rendered PDF page first (to
+check its text layer) and pass that finished reading to `readPage`, so scans
+got neither the page route, the Indra-assisted recognition nor the tilt
+correction. A page without a text layer now goes straight to `readPage`;
+Paddle's check still runs when the page has a text layer. The scanned slide
+in `src/read/pdf.integration.test.ts` now reads through the page route
+(source `indra`) in 0.97 s on NakaNino. Benchmars uses images, so its score
+does not change.
+
+## 2026-12-07, layout: int8 backbone
+
+Per-node profile of PP-DocLayoutV3 (1 thread, 3 OmniDocBench pages,
+2,782 ms/page): Conv 80% of the time, and 80% of the time falls in the
+first 30% of the 1,294 graph nodes (backbone and the convolutional part of
+the encoder). The input is fixed at 800 x 800: the transformer encoder
+reshapes to 625 = 25 x 25 positions and the decoder anchors are constants,
+so a smaller input needs those constants rebuilt (not done).
+
+Static QDQ int8 (per-channel, MinMax, 40 calibration pages) on the Conv
+nodes before a graph index; box agreement with fp32 on 10 pages (same
+class, IoU >= 0.8; time on a warm Mac, 1 thread):
+
+| Conv nodes in int8 | ms/page (fp32 in the same run) | Boxes kept |
+|---|---|---|
+| all 118 (earlier test, -0.9 points) | 1,014 (2,334) | 49.7% |
+| before node 147 (backbone, 81) | 1,672 (2,334) | 99.7% |
+| before node 260 (106) | 1,208 (2,897) | 99.3% |
+| before node 300 (110) | 1,149 (2,846) | 98.0% |
+| before node 400 (118) | 1,138 (2,897) | 49.7% |
+
+The convolutions after node 300 (12 of 118) carry all the damage.
+
+Word F1 through src's readPage with the page route (`LAYOUT=<file> bun bench/run-distorted.ts <kind> base`, NakaNino, 4 threads):
+
+| Set | fp32 | before 147 | before 260 | before 300 |
+|---|---|---|---|---|
+| flat | 0.9621 (0.9569 / 0.9672) | 0.9628 (0.9569 / 0.9685) | 0.9628 (0.9569 / 0.9687) | 0.9630 (0.9567 / 0.9691) |
+| photo | 0.6762 | | | 0.6756 |
+| persp | 0.9078 | | | 0.9082 |
+| rot15 | 0.9533 (0.9418 / 0.9645) | | 0.9520 (0.9396 / 0.9641) | 0.9512 (0.9383 / 0.9638) |
+
+Pool throughput (NakaNino, `GPU=0 bun bench/run-sdk.ts document`, 5 x 2, 86 pages, in this order):
+
+| Run | Layout | Pages/min | Median page | F1 |
+|---|---|---|---|---|
+| 1 | fp32 | 43.0 | 4.5 s | 0.9621 |
+| 2 | int8 before 300 | 46.4 | 4.3 s | 0.9630 |
+| 3 | fp32 | 45.0 | 4.5 s | 0.9621 |
+| 4 | int8 before 300 | 47.0 | 4.2 s | 0.9630 |
+| 5 | int8 before 260 | 46.7 | 4.1 s | 0.9628 |
+
+(46.4 + 47.0) / 2 = 46.7 against (43.0 + 45.0) / 2 = 44.0: +6%. The gain is
+small because layout runs only on the 50 pages the page route sends to Paddle.
+The cut before node 260 is as fast in the pool and loses less on tilted pages
+(-0.13 points against -0.21, both halves lower), so src uses it. It is on
+Hugging Face as `snowfluke/ppu-paddle-ocr-models`
+`layout/PP-DocLayoutV3-int8-backbone.onnx` (revision 2402055d, sha256
+5ff3896a...; revision 2b11d37b holds the cut before node 300). src fetches
+it with model-files.ts.
+
+## 2026-12-07, unwarp only on curled pages (`bun bench/curl-gate.ts <kind>`, src/read/page-curl.ts)
+
+A camera tilt or a turn keeps text lines straight; page curl bends them.
+For each long detected line (box width at least 8 times its height and at
+least 20% of the page width), the gate finds the ink centre row of the middle
+third and of the two outer thirds, and divides the difference by the box
+height. A page is curled when the signed median of at least 8 long lines is
+above 0.04 in size; Paddle then unwarps it (UVDoc) for that call only.
+V4's page-geometry output was checked first: it is a homography (roll and
+two perspective terms), so it cannot see curl.
+
+Median bow on pages with 8 or more long lines (Indra detector boxes):
+
+| Set | Pages measured | Median | 90th percentile | Highest | Above 0.04 |
+|---|---|---|---|---|---|
+| flat | 72 | 0.004 | 0.010 | 0.033 | 0 |
+| persp | 73 | 0.005 | 0.015 | 0.040 | 0 |
+| rot15 | 55 | 0.004 | 0.012 | 0.047 | 1 |
+| photo | 68 | 0.033 | 0.072 | 0.088 | 29 |
+
+The highest perspective page is at the threshold, so the margin there is 0.
+The threshold comes from the generator's curl; real phone photos can bend
+less or more.
+
+Three checks failed on the way:
+
+- Boxes from Indra's read lines (`convert`) are mapped back through Indra's
+  deskew and are taller than the ink, so the bow shrank and the gate found
+  about 10 photo pages. The detector's own boxes (`indra.detect`, 70 to 80 ms
+  per page) found 29. On pages the route sends to Paddle, those boxes go on
+  to Paddle's text stage, so the detector runs once.
+- Reusing the boxes on every page let Paddle read text inside display
+  formulas it had already painted over (persp 0.9078 to 0.9052). The boxes are
+  now reused only when no formula was painted; on the other pages the
+  detector runs again on the painted page.
+- The PDF test slide (four lines of large type) measured 0.047 flat at PDF
+  size; the minimum of 8 long lines keeps it out.
+
+Word F1 (`bun bench/run-distorted.ts <kind> base`, NakaNino, fp32 layout,
+page route on; "unwarp every page" is from the 2026-12-06 run without the
+route):
+
+| Set | No unwarp | Unwarp every page | Gated (even / odd) |
+|---|---|---|---|
+| flat | 0.9621 | 0.9388 | 0.9621 (0.9569 / 0.9672) |
+| persp | 0.9078 | 0.9174 | 0.9078 (0.8925 / 0.9227) |
+| rot15 | 0.9533 | 0.9225 | 0.9531 (0.9418 / 0.9641) |
+| photo | 0.6762 | 0.8207 | **0.7277** (0.6631 / 0.7908) |
+
+The gate takes 5.2 of the 14.5 points that unwarping every photo gives
+(0.7277 - 0.6762 = 0.0515; 0.8207 - 0.6762 = 0.1445). The other 39 photo
+pages have little measured curl, yet unwarp still helps them, probably by
+cropping the desk and correcting perspective (not measured).
+
+Pool throughput (NakaNino, `GPU=0 bun bench/run-sdk.ts document`, 5 x 2,
+86 pages, int8 layout):
+
+| Run | Pages/min | Median page | Peak RSS | F1 |
+|---|---|---|---|---|
+| without the gate (above, run 5) | 46.7 | 4.1 s | | 0.9628 |
+| gate, box reuse on every page | 46.6 | 4.3 s | 11,765 MiB | 0.9626 |
+| gate, box reuse on every page | 45.2 | 4.1 s | 11,956 MiB | 0.9626 |
+| gate, final code | 46.2 | 3.8 s | 11,572 MiB | 0.9628 |
+| gate, final code | 47.4 | 4.3 s | 11,930 MiB | 0.9628 |
+
+(46.2 + 47.4) / 2 = 46.8 against 46.7: no measurable cost; the run-to-run
+spread is larger (43.0 to 45.0 for the same fp32 code). The F1 equals the
+run without the gate to all digits (0.962841): no flat page is curled.
+
+## 2026-12-07, GPU per model (`bun bench/gpu-probe.ts <model> <provider> <shape> [runs]`, NakaNino)
+
+RTX 3050 Laptop (4 GB). Warm ms per run, 30 runs, random input; CPU at 2
+threads. Native Windows for DirectML, WSL2 (8 threads, 7.7 GB) for CUDA and
+the CPU column.
+
+| Model | Input | CPU (WSL) | CUDA | DirectML, RTX (`dml:1`) |
+|---|---|---|---|---|
+| PP-DocLayoutV3 fp32 | 800 x 800 | 1,132 | 125 | 153 |
+| PP-DocLayoutV3 int8 backbone (src) | 800 x 800 | 697 | 119 | |
+| UVDoc | 712 x 488 | 158 | 15 | 25 |
+| pix2text-mfr encoder fp32 | 384 x 384 | 177 | 14 | hung |
+| SLANet_plus | 488 x 488 | 74 | 392 | hung |
+| PP-LCNet doc orientation | 224 x 224 | 2 | 2 | |
+
+DirectML picks adapter 0 (the Intel UHD) unless `deviceId: 1` is given, and
+on the RTX it hung inside the driver on SLANet; on the Intel GPU it hung on
+the formula encoder. Neither process could be killed (taskkill and
+Stop-Process fail; one thread waits in the driver), so DirectML stays out.
+The WebGPU provider takes no adapter choice (it rejects `powerPreference`).
+On random input the layout output differs from the CPU by up to 1.2 times
+its scale on CUDA (box ranking among near-equal scores), and by 4e-6 on
+DirectML; on pages the F1 below is the check.
+
+Pool runs in WSL (`GPU=0 bun bench/run-sdk.ts document`, 2 x 4, 86 pages,
+in this order; the layout model alone on CUDA through a session swap):
+
+| Run | Layout on | Pages/min | F1 | GPU memory | GPU busy |
+|---|---|---|---|---|---|
+| 1 | CPU | 35.9 | 0.9628 | | 0% |
+| 2 | CUDA | 38.9 | 0.9623 | 2,358 MiB | 7% |
+| 3 | CPU | 37.2 | 0.9628 | | 0% |
+| 4 | CUDA | 39.9 | 0.9623 | 2,358 MiB | 10% |
+
+(38.9 + 39.9) / 2 = 39.4 against (35.9 + 37.2) / 2 = 36.5: +8%, for -0.05
+points. src now puts layout, UVDoc and the formula encoder on CUDA in as many
+workers as GPU memory allows (1,600 MiB each, `GPU_WORKER_MIB`) and keeps
+every other model on the CPU; the all-models-on-CUDA default with 2 workers
+is gone. Not measured beyond 2 x 4: WSL had 8 of 12 threads and 7.7 GB.
+onnxruntime-node has no CUDA provider for Linux ARM64, so the Benchmars
+machine (NVIDIA GB10, ARM64) runs snow-ocr on its CPU.
+
+## 2026-12-07, originals: the pages the benchmark reads (`IMG=data/img-orig`)
+
+Every result above used `bench/data/img`, the site's 1,000 px previews. The
+OmniDocBench originals of the same 86 pages are 1,100 to 5,000 px wide
+(median 1,700; `opendatalab/OmniDocBench` `images/`, 108.8 MB). Plain engines
+on the originals (`IMG=data/img-orig bun bench/run-engine.ts <engine>`, ppu
+6.9.0, NakaNino) give the published scores exactly, page by page
+(`bun bench/offset-probe.ts <cache> <published id>`):
+
+| Engine | Previews | Originals | Published | Pages within 0.002 of published |
+|---|---|---|---|---|
+| Paddle Document v6 small | 0.9032 | 0.8956 | 0.8956 | 85 of 85 (previews: 18) |
+| Indra | 0.8875 | 0.8912 | 0.8912 | 85 of 85 (previews: 42) |
+
+So the "0.76 offset" was the image size, and a local run on the originals is
+the site score. snow-ocr as tuned on the previews scored 0.9575 on the
+originals (even 0.9504, odd 0.9644), against 0.9628 on the previews. The loss
+sat in four colour textbook pages and two slides (`bun bench/compare-md.ts`).
+Shrinking the originals before reading did not recover it (1,000 px 0.9557,
+1,300 px 0.9567, 1,600 px 0.9565): the rules had fitted the preview files.
+
+Tuned on the originals (`GPU=0 bun bench/run-sdk.ts document`, 5 x 2):
+
+| Change | F1 | Even | Odd |
+|---|---|---|---|
+| As tuned on the previews | 0.9575 | 0.9504 | 0.9644 |
+| Page route off | 0.9582 | 0.9515 | 0.9648 |
+| Indra keeps a line at confidence 0.95 (was 0.97) | 0.9574 | 0.9505 | 0.9641 |
+| ... at 0.99 | 0.9573 | 0.9499 | 0.9646 |
+| ... at 0.90 | 0.9591 | 0.9521 | 0.9661 |
+| 0.90 + word breaks when one line holds the other (kept) | **0.9606** | 0.9551 | 0.9661 |
+| + Indra's line when Paddle's is a strict part of it (rejected) | 0.9605 | 0.9550 | 0.9660 |
+| + page route off (rejected: 9% fewer pages per minute) | 0.9611 | 0.9562 | 0.9660 |
+| Unlimited-OCR-2 SGLang (published) | 0.9573 | 0.9621 | 0.9526 |
+
+The confidence sweep is not monotonic (0.95 below both 0.97 and 0.90), so
+0.90 is one pick of four on the scored pages. The word-break change repairs
+lines Paddle's recognizer read from Indra's tight box with a space lost
+("Boblikes", "BLet's") when the two readings share their letters only in
+part (src/fusion/word-breaks.ts). Offline, choosing per page between Indra
+alone and the full pipeline with the answer known tops out at 0.9611
+(`bun bench/route-offline.ts`), so routing rules cannot add more.
+
+Final code on the originals (NakaNino):
+
+| Run | F1 | Median page | Slowest / median | Pages/min | Peak memory |
+|---|---|---|---|---|---|
+| One process, 4 threads, one page at a time (`bun bench/run-service.ts`) | 0.9606 | 2.1 s | 7.15 | | |
+| Pool 5 x 2 | 0.9606 | 3.3 s | 7.86 | 47.4 | 12,588 MiB |
+| Pool 5 x 2 | 0.9606 | 3.3 s | 7.76 | 47.6 | 12,657 MiB |
+
+No page passed Benchmars' 10x-median failure limit. 10 originals read on the
+Mac (ARM64) gave the same Markdown as on NakaNino (x64) on 8 pages; the other
+2 differ only inside LaTeX, which the scorer leaves out, and score the same.
+
+## 2026-12-08, release checks on the originals (NakaNino)
+
+Word breaks at a line edge now go in only before a capital or a digit
+(src/fusion/word-breaks.ts). Pool 5 x 2, `GPU=0 IMG=data/img-orig bun
+bench/run-sdk.ts document`: F1 0.9606 (even 0.9551, odd 0.9661), 46.6 pages/min,
+14,682 MiB peak (12,588 and 12,657 MiB in the two runs before; the output is
+identical, and the cause of the 2 GB difference is unknown). No page's Markdown
+changed from the run before the edge rule.
+
+CUDA in WSL2 (Ubuntu 24.04, RTX 3050 Laptop 4 GB, onnxruntime-node 1.31.1
+with the CUDA 13 provider, 2 workers x 4 threads, both with a GPU slot).
+Layout, UVDoc and the formula encoder on the GPU, the rest on the CPU.
+nvidia-smi sampled every second:
+
+| Run | F1 | Median page | Pages/min | Peak RSS | GPU memory max | GPU use mean |
+|---|---|---|---|---|---|---|
+| CPU, first | 0.9606 | 1.8 s | 35.5 | 6,633 MiB | 0 | 0% |
+| CUDA, first | 0.9608 | 1.7 s | 36.0 | 7,129 MiB | 2,538 MiB | 15% |
+| CPU, second | 0.9606 | 2.0 s | 35.4 | 6,690 MiB | 0 | 0% |
+| CUDA, second | 0.9608 | 1.9 s | 38.1 | 6,886 MiB | 2,538 MiB | 16% |
+
+Mean 37.1 against 35.5 pages/min: (36.0 + 38.1) / 2 = 37.1, (35.5 + 35.4) / 2
+= 35.5, so +4.6%, with a spread of 1.5% to 7.6% between the pairs. The 8% of
+2026-12-07 was on the previews. No fallback notice. 35 of 86 pages have other
+Markdown on CUDA than on the CPU (199 plain-text and 112 math lines changed;
+in the sample diff a table caption moves out of the table). The F1 is 0.0002
+higher. Cause inferred, not measured: different rounding on the GPU moves
+layout boxes of the int8 layout model. WSL on the CPU gave the same score as Windows on every page (`bun bench/compare-md.ts`).
+
+int8 formula encoder alone (`bun bench/gpu-probe.ts <encoder_model_quantized.onnx>
+<cpu|cuda> 1x3x384x384 30`): CPU 130 ms, CUDA 108 ms warm (879 ms first), max
+output difference 0.27 of the output scale on random input. The fp32 encoder
+on CUDA was 14 ms (2026-12-07). The int8 file gains little on CUDA.
+
+Photo set (`IMG=data/img-distorted/photo bun bench/run-sdk.ts document`, the
+src loading path for UVDoc): CPU (Windows, 5 x 2) 0.7284, CUDA (WSL, 2 x 4,
+UVDoc on the GPU) 0.7308, against 0.7277 for the gate with fp32 layout
+(2026-12-07). `bun run test:integration`: 10 pass on Windows and in WSL.
+
+One process, one page at a time (`THREADS=<n> bun bench/run-service.ts
+document`, Windows, CPU):
+
+| Threads | F1 | Median page | Slowest / median | Over 10x |
+|---|---|---|---|---|
+| 2 | 0.9606 | 2.6 s | 8.40 | 0 |
+| 4 (default, 2026-12-07) | 0.9606 | 2.1 s | 7.15 | 0 |
+| 12 | 0.9606 | 1.8 s | 5.15 | 0 |
+
+The slowest page is always scihub_j.jallcom.2003.09.015.pdf_1 (21.8 s at 2
+threads). Fewer threads bring it closer to the 10x limit.
+
+Layout model on the originals (`bun bench/run-distorted.ts flat base`, 4
+threads, one process): fp32 F1 0.9606 (0.9550 / 0.9661), 3.5 s/page; int8
+backbone 0.9606 (0.9551 / 0.9661), 3.3 s/page. int8 stays.
+
+Formula encoder on CUDA (`THREADS=4 ENC_EP=cuda bun bench/formula-speed.ts`,
+WSL, 315 display formulas, decoder on the CPU in both):
+
+| Encoder | Edit distance | Same reading as CPU | Empty | Wall ms per formula |
+|---|---|---|---|---|
+| int8 on the CPU | 0.1707 | 315 | 22 | 317 |
+| int8 on CUDA | 0.1761 | 225 | 24 | 358 |
+
+Worse and slower, so src opens the encoder on the CPU again; only layout and
+UVDoc go to the GPU. The word F1 of the pool did not show this, because the
+scorer leaves LaTeX out.
+
+Installed package (`npm pack`, then `bun add ./snow-ocr-0.1.0.tgz` in an empty
+folder in WSL, Bun 1.4.5, every 9th original, 10 pages): Bun blocked the
+onnxruntime-node install script; after `bun pm trust onnxruntime-node` the
+CUDA provider was present without other settings. Markdown identical to the
+source runs on 10 of 10 pages with `GPU=0` and with the GPU. Node.js on Linux
+is not tested: NakaNino has Node 20, below the package's minimum of 22.
+
+Final GPU set, layout and UVDoc on CUDA, encoder on the CPU (WSL, 2 x 4,
+originals):
+
+| Run | F1 | Median page | Pages/min | Peak RSS | GPU memory max | GPU use mean |
+|---|---|---|---|---|---|---|
+| CUDA, 1 | 0.9608 | 1.8 s | 38.5 | 6,977 MiB | 2,374 MiB | 11% |
+| CUDA, 2 | 0.9608 | 1.8 s | 38.0 | 7,070 MiB | 2,374 MiB | 8% |
+
+(38.5 + 38.0) / 2 = 38.2 against the CPU's 35.5 above: +7.8%. The CPU runs
+were earlier the same morning, not interleaved with these. 32 of 86 pages
+differ from the CPU Markdown (even 0.9556, odd 0.9660). The repacked
+library on the GPU gave the source run's Markdown on 10 of 10 pages.

@@ -1,0 +1,59 @@
+// The page shape every reading path returns. Engine results are converted to
+// it at the engine adapters, so fusion, rendering and callers never depend on
+// one engine's own types.
+
+import type { Rect } from "../fusion/geometry.ts";
+
+/** A run of text, or inline LaTeX without its `$` delimiters. */
+export type Segment = { kind: "text" | "math"; text: string; box: Rect };
+
+/** One printed line. Several segments when text and inline math alternate. */
+export type Line = { segments: Segment[] };
+
+/**
+ * What a text block is on the page. Two roles stay out of the markdown:
+ * `furniture` (headers, footers, page numbers) and `unread-formula` (a display
+ * formula no math reader could read, kept as its raw line text).
+ */
+export type TextRole = "paragraph" | "caption" | "footnote" | "list" | "contents" | "reference" | "furniture" | "unread-formula" | "other";
+
+export type HeadingBlock = { kind: "heading"; box: Rect; level: 1 | 2 | 3 | 4 | 5 | 6; lines: Line[] };
+export type TextBlock = { kind: "text"; box: Rect; role: TextRole; lines: Line[] };
+export type TableBlock = { kind: "table"; box: Rect; html: string };
+export type FormulaBlock = { kind: "formula"; box: Rect; latex: string };
+export type CodeBlock = { kind: "code"; box: Rect; code: string };
+/**
+ * A picture, chart or screenshot. Its text is kept here, and goes into the
+ * markdown only when `textIsContent` is set: the figure covers most of the
+ * page, as a scanned slide does.
+ */
+export type FigureBlock = { kind: "figure"; box: Rect; lines: Line[]; textIsContent: boolean };
+
+export type Block = HeadingBlock | TextBlock | TableBlock | FormulaBlock | CodeBlock | FigureBlock;
+
+/**
+ * How the page was read:
+ * - `fusion`: Paddle layout and lines, each line checked against Indra.
+ * - `indra-upscaled`: print too small for the layout pipeline, read by Indra at twice the size.
+ * - `indra`: quick mode.
+ * - `text-layer`: a PDF's own text.
+ */
+export type PageSource = "fusion" | "indra-upscaled" | "indra" | "text-layer";
+
+export type Page = {
+  /** Blocks in reading order. */
+  blocks: Block[];
+  /** The page as Markdown: tables as HTML, math as LaTeX between `$`. */
+  markdown: string;
+  source: PageSource;
+  /** Degrees counter-clockwise the page was turned to make it upright. */
+  rotation: number;
+  /**
+   * Page size in pixels, which every box refers to: the page as read, after a
+   * tilt was straightened (then larger than the input image).
+   */
+  width: number;
+  height: number;
+  /** Milliseconds per stage, and `total`. */
+  timings: Record<string, number>;
+};

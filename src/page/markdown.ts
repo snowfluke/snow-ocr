@@ -1,0 +1,104 @@
+// Writes blocks as Markdown. Tables are HTML because Markdown tables cannot
+// hold merged cells; inline math is `$...$` and display math `$$...$$`.
+
+import type { Block, Line, TextRole } from "./types.ts";
+
+const MARKDOWN_SPECIAL = /[\\`*_$]/g;
+/**
+ * A literal "<" in text is written as an HTML entity, not as "\<": readers that
+ * strip HTML tags (the Benchmars scorer among them) take "\<" as the start of a
+ * tag and drop the text up to the next ">".
+ */
+const LESS_THAN = /</g;
+const LINE_START = /^(#{1,6}\s|>)/;
+const BULLET = /^[•●▪◦]\s*/;
+const LIST_ITEM = /^(?:- |\d{1,3}[.)] )/;
+const BACKTICKS = /`+/g;
+/** A segment that starts with closing punctuation attaches to the one before it: "$k$." not "$k$ .". */
+const CLOSING_PUNCTUATION = /^[.,;:!?)\]]/;
+const WRAPPED_WORD = /\p{L}-$/u;
+const LOWERCASE_START = /^\p{Ll}/u;
+const UNSPACED_END = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]$/u;
+const UNSPACED_START = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u;
+/**
+ * A space that a recognizer put between two Chinese or Japanese characters or
+ * full-width punctuation marks, or between one of them and a digit
+ * ("共 12 分"). Thai is left out because it puts spaces between phrases.
+ */
+const CJK = "\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\u3000-\\u303f\\uff00-\\uffef";
+const UNSPACED_GAP = new RegExp(`([${CJK}])\\s+(?=[${CJK}\\p{Nd}])|(\\p{Nd})\\s+(?=[${CJK}])`, "gu");
+
+/**
+ * In Markdown an engine wrote itself (Indra's), the parts the text rules must
+ * not touch: math, `$$...$$` or an unescaped `$...$`, kept by the capture group
+ * of the split.
+ */
+const ENGINE_MATH = /(\$\$[\s\S]*?\$\$|(?<!\\)\$[^$\n]*?(?<!\\)\$)/;
+/** A "<" that does not open or close one of the HTML table tags Indra writes. */
+const BARE_LESS_THAN = /<(?!\/?(?:table|thead|tbody|tr|td|th)\b)/g;
+
+/** Roles whose line breaks carry meaning, so lines are not joined into one paragraph. */
+const KEEP_LINE_BREAKS: ReadonlySet<TextRole> = new Set(["contents", "reference", "other"]);
+
+/**
+ * Indra's own Markdown with the text rules toMarkdown applies to text: a bare
+ * "<" becomes "&lt;" and the spaces between Chinese or Japanese characters go.
+ * Math and table tags stay as Indra wrote them.
+ */
+export function tidyIndraMarkdown(markdown: string): string {
+  return markdown
+    .split(ENGINE_MATH)
+    .map((part, i) => (i % 2 === 1 ? part : part.replace(BARE_LESS_THAN, "&lt;").replace(UNSPACED_GAP, "$1$2")))
+    .join("");
+}
+
+function lineMarkdown(line: Line): string {
+  const text = line.segments
+    .map((s) => (s.kind === "math" ? `$${s.text}$` : s.text.replace(MARKDOWN_SPECIAL, (c) => `\\${c}`).replace(LESS_THAN, "&lt;")))
+    .reduce((out, part) => (out === "" ? part : CLOSING_PUNCTUATION.test(part) ? out + part : `${out} ${part}`), "");
+  return text.replace(UNSPACED_GAP, "$1$2").replace(BULLET, "- ").replace(LINE_START, (marker) => `\\${marker}`);
+}
+
+/** Joins the lines of a paragraph, undoing hyphenation at line ends. */
+function joinWrapped(lines: readonly string[]): string {
+  return lines.reduce((text, line) => {
+    if (text === "") return line;
+    if (LIST_ITEM.test(line)) return `${text}\n${line}`;
+    if (WRAPPED_WORD.test(text) && LOWERCASE_START.test(line)) return text.slice(0, -1) + line;
+    if (UNSPACED_END.test(text) && UNSPACED_START.test(line)) return text + line;
+    return `${text} ${line}`;
+  }, "");
+}
+
+function fenced(code: string): string {
+  const runs = code.match(BACKTICKS) ?? [];
+  const fence = "`".repeat(Math.max(3, ...runs.map((r) => r.length + 1)));
+  return `${fence}\n${code}\n${fence}`;
+}
+
+function blockMarkdown(block: Block): string {
+  switch (block.kind) {
+    case "table":
+      return block.html;
+    case "formula":
+      return `$$\n${block.latex}\n$$`;
+    case "code":
+      return fenced(block.code);
+    case "heading":
+      return `${"#".repeat(block.level)} ${block.lines.map(lineMarkdown).join(" ")}`;
+    case "figure":
+      return block.textIsContent ? joinWrapped(block.lines.map(lineMarkdown)) : "";
+    case "text": {
+      if (block.role === "furniture" || block.role === "unread-formula") return "";
+      const lines = block.lines.map(lineMarkdown);
+      return KEEP_LINE_BREAKS.has(block.role) ? lines.join("  \n") : joinWrapped(lines);
+    }
+  }
+}
+
+export function toMarkdown(blocks: readonly Block[]): string {
+  return blocks
+    .map(blockMarkdown)
+    .filter((t) => t !== "")
+    .join("\n\n");
+}

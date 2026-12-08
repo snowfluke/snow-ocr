@@ -1,0 +1,8 @@
+node_modules/
+dist/
+# Benchmark inputs and outputs: downloaded or regenerated, not source.
+bench/data/
+bench/cache/
+bench/out/
+*.log
+.DS_Store

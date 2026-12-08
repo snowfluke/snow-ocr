@@ -1,0 +1,69 @@
+{
+  "name": "snow-ocr",
+  "version": "0.1.0",
+  "description": "Document OCR for Node.js and Bun: Paddle's layout, tables and formulas with Indra's text lines, read into Markdown. Runs on the CPU with an optional CUDA GPU.",
+  "keywords": [
+    "ocr",
+    "document-ocr",
+    "pdf-to-markdown",
+    "layout-analysis",
+    "onnxruntime",
+    "paddleocr",
+    "typescript-ocr",
+    "bun-ocr",
+    "node-ocr"
+  ],
+  "author": "snowfluke",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/snowfluke/snow-ocr.git"
+  },
+  "homepage": "https://github.com/snowfluke/snow-ocr#readme",
+  "bugs": {
+    "url": "https://github.com/snowfluke/snow-ocr/issues"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "snow-ocr": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22",
+    "bun": ">=1.4"
+  },
+  "scripts": {
+    "test": "bun test src/fusion src/pool src/page src/engines src/device src/read/page-route.test.ts src/read/page-curl.test.ts src/snow-ocr-service.test.ts",
+    "typecheck": "tsc -p .",
+    "check-scorer": "bun bench/check-scorer.ts",
+    "bench:fusion": "bun bench/score-fusion.ts",
+    "bench:sdk": "bun bench/run-sdk.ts",
+    "test:integration": "bun test src/read",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "prepack": "bun run build"
+  },
+  "dependencies": {
+    "@embedpdf/pdfium": "^2.15.1",
+    "@napi-rs/canvas": "^1.2.1",
+    "onnxruntime-node": "1.31.1",
+    "ppu-indra-ocr": "0.3.0",
+    "ppu-paddle-ocr": "6.9.0"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5",
+    "ppu-ocria-nano": "0.1.0",
+    "typescript": "^7.0.2"
+  }
+}

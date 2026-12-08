@@ -59,12 +59,18 @@ const render = (pages: Page[]) =>
   values.json ? JSON.stringify(pages, null, 2) : pages.map((p) => p.markdown).join("\n\n---\n\n");
 
 if (values.out) await mkdir(values.out, { recursive: true });
+// One output file per input: "report.md", or "report.pdf.md" when another input has the same name without its extension.
+const stems = positionals.map((f) => path.parse(f).name);
+const outName = (file: string) => {
+  const { name, base } = path.parse(file);
+  return `${stems.filter((s) => s === name).length > 1 ? base : name}.${values.json ? "json" : "md"}`;
+};
 let failed = 0;
 await Promise.all(
   positionals.map(async (file) => {
     try {
       const text = render(await ocr.read(file));
-      if (values.out) await writeFile(path.join(values.out, `${path.parse(file).name}.${values.json ? "json" : "md"}`), text);
+      if (values.out) await writeFile(path.join(values.out, outName(file)), text);
       else console.log(positionals.length > 1 ? `<!-- ${file} -->\n${text}` : text);
     } catch (e) {
       failed++;

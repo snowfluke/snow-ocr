@@ -55,9 +55,8 @@ jobs:
           chmod +x "$BIN"
           EXPECTED=$(grep -m1 '"version"' package.json | sed 's/.*: *"\([^"]*\)".*/\1/')
           test "$("$BIN" --version)" = "$EXPECTED"
-          cp assets/sample-page.pdf sample-pdf.pdf
-          "$BIN" assets/sample-page.png sample-pdf.pdf --out out --workers 2
-          for f in out/sample-page.md out/sample-pdf.md; do
+          "$BIN" assets/sample-page.png assets/sample-page.pdf --out out --workers 2
+          for f in out/sample-page.png.md out/sample-page.pdf.md; do
             grep -F "Heat Flow in a Thin Rod" "$f"
             grep -F "Aluminium" "$f"
             grep -F '\frac' "$f"

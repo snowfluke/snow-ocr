@@ -120,7 +120,7 @@ On every machine, the pool starts workers when files wait, and stops a worker af
 To get the GPU with the library:
 
 1. Use Linux x64 with an NVIDIA driver, the CUDA 13 runtime and cuDNN 9.
-2. Install with npm. With Bun, also run `bun pm trust onnxruntime-node`.
+2. Install the package. With Bun, also run `bun pm trust onnxruntime-node`, because Bun does not run the script that downloads the CUDA provider. We tested the GPU with Bun only.
 3. Look at the first line of `npx snow-ocr page.png`. It names the GPU, or it says `CPU`.
 
 To measure:
@@ -131,6 +131,7 @@ To measure:
 | Time for one page | `SnowOcrService`, one `read` at a time |
 
 - Read one page first and do not time it. The first read downloads and loads the models.
+- In a container with CPU or memory limits, set the workers yourself (`workers`, or `SNOW_OCR_WORKERS` for the Docker image). The pool counts the cores and memory of the host.
 - On one page at a time with 4 threads, the slowest page of the 86 took 7.15 times the median time.
 
 ## How it works

@@ -15,13 +15,13 @@ function marked() {
 const isBlack = (c: Canvas, x: number, y: number) => c.getContext("2d").getImageData(x, y, 1, 1).data[0]! < 128;
 
 describe("uprightQuarter", () => {
-  test("turns the page counter-clockwise by Indra's rotation", () => {
+  test("turns a page Indra reports at 90 degrees back clockwise", () => {
     const c = uprightQuarter(marked(), 90);
     expect([c.width, c.height]).toEqual([2, 4]);
-    // Counter-clockwise, the top-left corner moves to the bottom-left.
-    expect(isBlack(c, 0, 3)).toBe(true);
+    // Clockwise, the top-left corner moves to the top-right.
+    expect(isBlack(c, 1, 0)).toBe(true);
   });
-  test("turns 270 degrees to the top-right", () => {
-    expect(isBlack(uprightQuarter(marked(), 270), 1, 0)).toBe(true);
+  test("turns a page Indra reports at 270 degrees a quarter counter-clockwise, to the bottom-left", () => {
+    expect(isBlack(uprightQuarter(marked(), 270), 0, 3)).toBe(true);
   });
 });

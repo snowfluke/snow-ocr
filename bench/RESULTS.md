@@ -1303,3 +1303,20 @@ they read 0.996, 0.887, 0.963 and 0.937 (as given 0.758, 0.589, 0.169,
 0.053), but turned flat landscape slides measured bends up to 8.44 degrees
 (12 Benchmars and 28 held-out slides) against 2.35 to 7.43 for the photos,
 so no bend limit separates them; landscape pages stay unflattened.
+
+## 2026-12-09, the upright measure turned pages the wrong way
+
+Indra's `rotation` is how far the page as given is turned counter-clockwise
+from upright: a page turned a quarter clockwise reports 270. `uprightQuarter`
+assumed the opposite and turned the page counter-clockwise by `rotation`, so
+in 0.3.0 a sideways page went to ArbDR upside down, not upright. Checked on
+the sample page turned both ways: Indra read the result at rotation 180.
+`uprightQuarter` now turns the page clockwise by `rotation`, and
+src/read/line-reader.integration.test.ts checks it against Indra (rotation 0
+after the turn, both directions).
+
+The 0.8256 for the 126 sideways DocUNet photos (previous section) was
+measured with the upside-down turn. ArbDR's bend measure and flattening
+worked on the upside-down pages, and Indra read the flattened page at 180.
+Pages that are not turned a quarter do not change. To do: run the sideways
+set and the turned-90 set again with the fix.

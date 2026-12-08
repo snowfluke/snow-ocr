@@ -75,12 +75,17 @@ export async function untilted(canvas: Canvas, skew: number): Promise<Canvas> {
   return out;
 }
 
-/** `canvas` turned upright by Indra's `rotation` (degrees counter-clockwise, a quarter turn: 90 or 270). */
+/**
+ * `canvas` turned upright. Indra's `rotation` is how far the page as given is
+ * turned counter-clockwise from upright (a page turned a quarter clockwise
+ * reports 270), so it is turned back clockwise by that much. Checked against
+ * Indra in line-reader.integration.test.ts.
+ */
 export function uprightQuarter(canvas: Canvas, rotation: 90 | 270): Canvas {
   const out = createCanvas(canvas.height, canvas.width);
   const ctx = out.getContext("2d");
   ctx.translate(out.width / 2, out.height / 2);
-  ctx.rotate((-rotation * Math.PI) / 180);
+  ctx.rotate((rotation * Math.PI) / 180);
   ctx.drawImage(canvas, -canvas.width / 2, -canvas.height / 2);
   return out;
 }

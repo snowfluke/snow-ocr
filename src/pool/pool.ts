@@ -22,6 +22,13 @@ const MAX_ATTEMPTS = 2;
 /** Workers in a row that may die before they are ready; then the waiting jobs fail instead of respawning forever. */
 const MAX_FAILED_STARTS = 3;
 
+/**
+ * Set in every worker process the pool starts. A standalone binary is one
+ * executable for the command line and the workers, and reads this to start as
+ * a worker (scripts/binary/build-binaries.ts).
+ */
+export const WORKER_ROLE_ENV = "SNOW_OCR_WORKER";
+
 type Job = {
   id: number;
   kind: FileKind;
@@ -130,7 +137,11 @@ export class WorkerPool {
     // A worker takes a free GPU slot; a slot frees when its worker stops or crashes.
     const gpu = this.gpuSlots !== null && this.live().filter((x) => x.gpu).length < this.gpuSlots.count;
     const config: WorkerConfig = { ...this.config, gpu: gpu ? this.gpuSlots!.provider : null };
-    const proc = fork(this.script, [JSON.stringify(config)], { serialization: "advanced", stdio: ["ignore", 2, 2, "ipc"] });
+    const proc = fork(this.script, [JSON.stringify(config)], {
+      env: { ...process.env, [WORKER_ROLE_ENV]: "1" },
+      serialization: "advanced",
+      stdio: ["ignore", 2, 2, "ipc"],
+    });
     const w: Worker = { proc, state: "spawning", gpu, job: null };
     this.workers.add(w);
     proc.on("message", (m: FromWorker) => this.onMessage(w, m));

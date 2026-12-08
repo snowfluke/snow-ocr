@@ -27,7 +27,17 @@ export type SnowOcrOptions = {
 };
 
 /** The worker next to this file: worker.ts when run from source, worker.js in the built package. */
-const WORKER_SCRIPT = fileURLToPath(new URL(`./pool/worker${path.extname(fileURLToPath(import.meta.url))}`, import.meta.url));
+let workerScript = fileURLToPath(new URL(`./pool/worker${path.extname(fileURLToPath(import.meta.url))}`, import.meta.url));
+
+/**
+ * Makes pools created after this call start `script` as their workers. A
+ * standalone binary passes itself, because it holds no worker file; its entry
+ * starts the worker when the pool's WORKER_ROLE_ENV is set. Not exported from
+ * the package index.
+ */
+export function useWorkerScript(script: string): void {
+  workerScript = script;
+}
 
 export class SnowOcr {
   // Plain fields, not constructor parameter properties: Node's built-in
@@ -50,7 +60,7 @@ export class SnowOcr {
     }
     const device = deviceProfile(mode, { gpu: options.gpu ?? true, workers: options.workers });
     const gpuSlots = device.gpu && device.gpuWorkers > 0 ? { provider: device.gpu.provider, count: device.gpuWorkers } : null;
-    const pool = new WorkerPool(WORKER_SCRIPT, { mode, session: sessionSettings(device) }, device.maxWorkers, gpuSlots, options.onNotice ?? (() => {}));
+    const pool = new WorkerPool(workerScript, { mode, session: sessionSettings(device) }, device.maxWorkers, gpuSlots, options.onNotice ?? (() => {}));
     return new SnowOcr(pool, device, mode);
   }
 

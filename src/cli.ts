@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Command line: read images and PDFs, print Markdown or JSON.
+import { readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -16,6 +17,7 @@ Options:
   --no-gpu         Do not use a detected GPU
   --json           Print the pages as JSON
   --out <dir>      Write one file per input instead of printing
+  --version        Show the version
   --help           Show this text`;
 
 const { values, positionals } = parseArgs({
@@ -27,8 +29,16 @@ const { values, positionals } = parseArgs({
     json: { type: "boolean" },
     out: { type: "string" },
     help: { type: "boolean" },
+    version: { type: "boolean" },
   },
 });
+
+if (values.version) {
+  // A standalone binary has the version compiled in; from source or the package, package.json is one folder up.
+  const version = process.env.SNOW_OCR_VERSION ?? JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+  console.log(version);
+  process.exit(0);
+}
 
 if (values.help || positionals.length === 0) {
   console.log(USAGE);

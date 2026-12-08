@@ -1,7 +1,10 @@
 // Reads the machine once and decides how to run on it: which GPU provider,
 // how many worker processes, and how many ONNX threads each one gets.
 import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { createRequire } from "node:module";
 import os from "node:os";
+import path from "node:path";
 import { listSupportedBackends } from "onnxruntime-node";
 
 export type ReadMode = "document" | "quick";
@@ -65,6 +68,23 @@ export const GPU_WORKER_MIB = 1600;
 /** GPU memory left to the display and other programs. */
 const RESERVED_GPU_MIB = 512;
 
+/**
+ * True when onnxruntime-node's CUDA provider library is installed. The
+ * binding lists "cuda" even without it: an install that skipped the CUDA
+ * download (Bun without `bun pm trust`), and the standalone binaries, which
+ * embed only the CPU library. Without the file every GPU session would fail
+ * and fall back.
+ */
+function hasCudaProviderLibrary(): boolean {
+  let entry: string;
+  try {
+    entry = createRequire(import.meta.url).resolve("onnxruntime-node");
+  } catch {
+    return false; // a standalone binary has no node_modules to resolve from
+  }
+  return existsSync(path.join(path.dirname(entry), "..", "bin", "napi-v6", "linux", process.arch, "libonnxruntime_providers_cuda.so"));
+}
+
 function nvidiaGpu(): { name: string; memoryMiB: number } | null {
   let out: string;
   try {
@@ -94,7 +114,7 @@ function nvidiaGpu(): { name: string; memoryMiB: number } | null {
  */
 export function detectGpu(): GpuInfo | null {
   const backends = new Set(listSupportedBackends().map((b) => b.name));
-  if (process.platform === "linux" && backends.has("cuda")) {
+  if (process.platform === "linux" && backends.has("cuda") && hasCudaProviderLibrary()) {
     const gpu = nvidiaGpu();
     return gpu ? { provider: "cuda", ...gpu } : null;
   }

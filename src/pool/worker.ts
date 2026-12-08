@@ -5,7 +5,9 @@ import { readFile } from "../read/file-reader.ts";
 import type { FromWorker, ToWorker, WorkerConfig } from "./messages.ts";
 
 const send = (m: FromWorker) => process.send!(m);
-const config: WorkerConfig = JSON.parse(process.argv[2]);
+// The config is the last argument: a standalone binary that runs itself as a
+// worker gets extra arguments before it (scripts/binary/build-binaries.ts).
+const config: WorkerConfig = JSON.parse(process.argv.at(-1)!);
 
 async function runJob(engines: Engines, m: Extract<ToWorker, { type: "job" }>) {
   try {

@@ -6,8 +6,8 @@ import type { FromWorker, ToWorker, WorkerConfig } from "../messages.ts";
 
 const send = (m: FromWorker) => process.send!(m);
 // "die-at-start" in the config argument: exit before ready, as a worker with a broken install would.
-if (process.argv[2]?.includes("die-at-start")) process.exit(1);
-const config: WorkerConfig = JSON.parse(process.argv[2]!);
+if (process.argv.at(-1)?.includes("die-at-start")) process.exit(1);
+const config: WorkerConfig = JSON.parse(process.argv.at(-1)!);
 process.on("message", async (m: ToWorker) => {
   if (m.type === "stop") process.exit(0);
   const what = new TextDecoder().decode(m.bytes);

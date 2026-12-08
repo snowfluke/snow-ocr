@@ -2,6 +2,13 @@
   // The playground on Cloudflare Workers static assets: `bun run playground:build`
   // writes playground/dist, and `bunx wrangler deploy` uploads only that.
   // playground/_headers sets COOP and COEP, so ONNX Runtime Web can use threads.
+  // Cloudflare Workers Builds deploys it on a push to main. Its dashboard settings
+  // (Settings > Build), which this file cannot hold:
+  //   Build command:  bun install --frozen-lockfile && bun run playground:build
+  //   Deploy command: bunx wrangler@4.172.0 deploy
+  //   Build watch paths, include: playground/*, src/*, assets/sample-page.png,
+  //     assets/sample-page.pdf, assets/sample-photo.jpg, package.json, bun.lock, wrangler.jsonc
+  //   Build watch paths, exclude: *.test.ts
   "name": "snow-ocr",
   "compatibility_date": "2026-12-08",
   "assets": { "directory": "./playground/dist" }

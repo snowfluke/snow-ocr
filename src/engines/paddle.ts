@@ -64,6 +64,24 @@ export async function openPaddle(session: EngineSession, gpu: GpuProvider, flatt
   return service;
 }
 
+/**
+ * A Paddle service for ArbDR alone, for text-line reads in quick mode, where
+ * the document service is not open. ppu-paddle-ocr also loads its text
+ * detector and recognizer here (PP-OCRv6 small), which these reads do not use.
+ * (ponytail: an unwarp-only service would skip them; ppu-paddle-ocr has no
+ * option for that yet.)
+ */
+export async function openFlattener(session: EngineSession, gpu: GpuProvider, flattening: Flattening): Promise<PaddleOcrService> {
+  const service = new PaddleOcrService({
+    model: RECOGNIZER,
+    unwarping: { enabled: true, ...flattening },
+    session,
+    ...(gpu ? { sessions: { unwarping: { executionProviders: [gpu] } } } : {}),
+  });
+  await service.initialize();
+  return service;
+}
+
 const rectOf = (b:{ x: number; y: number; width: number; height: number }): Rect => ({ x0: b.x, y0: b.y, x1: b.x + b.width, y1: b.y + b.height });
 
 function lineOf(items: readonly DocumentItem[]): Line {

@@ -12,7 +12,7 @@ const config: WorkerConfig = JSON.parse(process.argv.at(-1)!);
 
 async function runJob(engines: Engines, m: Extract<ToWorker, { type: "job" }>) {
   try {
-    const pages = m.task === "lines" ? readLinesFile(engines.indra, m.kind, m.bytes, m.pdfPages) : readFile(engines, m.kind, m.bytes, m.pdfPages);
+    const pages = m.task === "lines" ? readLinesFile(engines, m.kind, m.bytes, m.pdfPages) : readFile(engines, m.kind, m.bytes, m.pdfPages);
     for await (const page of pages) send({ type: "page", jobId: m.jobId, page });
     send({ type: "job-done", jobId: m.jobId });
   } catch (e) {

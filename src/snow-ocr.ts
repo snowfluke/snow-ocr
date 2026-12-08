@@ -71,7 +71,7 @@ export class SnowOcr {
    * Reads an image (one page) or a PDF (every page) as text lines, each with
    * its box and confidence, with no layout or Markdown: for screenshots,
    * cards, forms and other images that are not document pages. The same in
-   * both modes; in quick mode the workers load only Indra.
+   * both modes; in quick mode a worker loads ArbDR on its first bent photo.
    */
   recognize(input: FileInput, options: { signal?: AbortSignal } = {}): Promise<TextPage[]> {
     return this.runFile("lines", input, options.signal);

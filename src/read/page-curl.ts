@@ -18,7 +18,31 @@
 // F1 against the scans' reading. Flattening every page cost the 86 Benchmars
 // pages 1.2 points. UVDoc on every photo gave 0.7794, and its grid counted a
 // tilted page as bent.
+import type { Canvas } from "@napi-rs/canvas";
+import type { UnwarpMapping, UnwarpResult } from "ppu-paddle-ocr";
+import { uprightQuarter } from "../engines/indra.ts";
 import type { Flattening } from "../engines/paddle.ts";
 
 /** The flatten rule as ppu-paddle-ocr's unwarping options. */
 export const FLATTENING: Flattening = { method: "arbdr", flatLimitDegrees: 2, skipLandscape: true };
+
+/** ppu-paddle-ocr's unwarping stage with FLATTENING, open for as long as the engines are. */
+export type Flattener = {
+  unwarp(page: Canvas): Promise<UnwarpResult>;
+  close(): Promise<void>;
+};
+
+/** A page ArbDR flattened. `mapping` takes a box on `canvas` back to the page ArbDR was given: the input, turned upright by `quarter` when Indra found it turned a quarter. */
+export type Flattened = { canvas: Canvas; mapping: UnwarpMapping; quarter: 90 | 270 | null };
+
+/**
+ * `input` flattened when ArbDR measures it bent, measured upright when
+ * Indra's `rotation` is a quarter turn; null when the page is flat or upside
+ * down (no test set has an upside-down photo).
+ */
+export async function flattenIfBent(flattener: Flattener, input: Canvas, rotation: number): Promise<Flattened | null> {
+  const quarter = rotation === 90 || rotation === 270 ? rotation : null;
+  if (rotation !== 0 && !quarter) return null;
+  const r = await flattener.unwarp(quarter ? uprightQuarter(input, quarter) : input);
+  return r.status === "unwarped" ? { canvas: r.canvas as unknown as Canvas, mapping: r.mapping, quarter } : null;
+}

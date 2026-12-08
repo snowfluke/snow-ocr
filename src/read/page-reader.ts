@@ -4,10 +4,10 @@ import { createCanvas, type Canvas } from "@napi-rs/canvas";
 import type { IndraOcrService, Page as IndraPage } from "ppu-indra-ocr";
 import type { DocumentResult, PaddleOcrService } from "ppu-paddle-ocr";
 import type { ReadMode } from "../device/profile.ts";
-import { indraBlocks, indraPlacedLines, medianLineHeight, MIN_TILT_DEGREES, openIndra, TINY_PRINT_PX, untilted, uprightQuarter, upscale } from "../engines/indra.ts";
-import { openPaddle, paddleBlocks } from "../engines/paddle.ts";
+import { indraBlocks, indraPlacedLines, medianLineHeight, MIN_TILT_DEGREES, openIndra, TINY_PRINT_PX, untilted, upscale } from "../engines/indra.ts";
+import { openFlattener, openPaddle, paddleBlocks } from "../engines/paddle.ts";
 import { installIndraAssist, type AssistedPaddle } from "../engines/indra-assist.ts";
-import { FLATTENING } from "./page-curl.ts";
+import { FLATTENING, flattenIfBent, type Flattener } from "./page-curl.ts";
 import { indraIsEnough } from "./page-route.ts";
 import type { EngineSession, GpuProvider } from "../engines/session.ts";
 import { fusePage } from "../fusion/fuse-page.ts";
@@ -15,19 +15,36 @@ import { tidyIndraMarkdown, toMarkdown } from "../page/markdown.ts";
 import type { Page } from "../page/types.ts";
 
 export type Engines =
-  | { mode: "quick"; indra: IndraOcrService }
-  | { mode: "document"; indra: IndraOcrService; paddle: PaddleOcrService; assisted: AssistedPaddle };
+  | { mode: "quick"; indra: IndraOcrService; flattener: Flattener }
+  | { mode: "document"; indra: IndraOcrService; paddle: PaddleOcrService; assisted: AssistedPaddle; flattener: Flattener };
+
+/** ArbDR through the document service, which also owns it and closes it. */
+export function documentFlattener(paddle: PaddleOcrService): Flattener {
+  return { unwarp: (page) => paddle.unwarp(page as never), close: async () => {} };
+}
+
+/** ArbDR opened on the first page that needs it: quick mode reads documents without it, and only text-line reads use it. */
+export function quickFlattener(session: EngineSession, gpu: GpuProvider): Flattener {
+  let opened: Promise<PaddleOcrService> | null = null;
+  return {
+    unwarp: async (page) => (await (opened ??= openFlattener(session, gpu, FLATTENING))).unwarp(page as never),
+    close: async () => {
+      if (opened) await (await opened).destroy();
+    },
+  };
+}
 
 /** Opens the engines on the CPU; with `gpu`, the fixed-shape models (Paddle's layout, ArbDR) go to the GPU. */
 export async function openEngines(mode: ReadMode, session: EngineSession, gpu: GpuProvider): Promise<Engines> {
   const indra = await openIndra(session);
-  if (mode === "quick") return { mode, indra };
+  if (mode === "quick") return { mode, indra, flattener: quickFlattener(session, gpu) };
   const paddle = await openPaddle(session, gpu, FLATTENING);
-  return { mode, indra, paddle, assisted: installIndraAssist(paddle, indra) };
+  return { mode, indra, paddle, assisted: installIndraAssist(paddle, indra), flattener: documentFlattener(paddle) };
 }
 
 export async function closeEngines(e: Engines): Promise<void> {
   await e.indra.destroy();
+  await e.flattener.close();
   if (e.mode === "document") await e.paddle.destroy();
 }
 
@@ -59,20 +76,16 @@ export async function readPage(e: Engines, input: Canvas, paddleResult?: Documen
   let indra = await e.indra.convert(input as never);
   timings.indra = since(t);
 
-  // A bent photo is flattened before the rest reads it (page-curl.ts). A page
-  // Indra found turned a quarter is measured upright, the shape ArbDR reads;
-  // if it is not flattened, it stays as given for Paddle's orientation
-  // classifier. A PDF page arrives with Paddle's reading already done.
-  // (ponytail: a page Indra found upside down is not measured; no test set
-  // has one.)
-  const quarter = indra.rotation === 90 || indra.rotation === 270 ? indra.rotation : null;
-  if (e.mode === "document" && !paddleResult && (indra.rotation === 0 || quarter)) {
+  // A bent photo is flattened before the rest reads it (page-curl.ts). If it
+  // is not flattened, a page turned a quarter stays as given for Paddle's
+  // orientation classifier. A PDF page arrives with Paddle's reading already done.
+  if (e.mode === "document" && !paddleResult) {
     t = performance.now();
-    const flattened = await e.paddle.unwarp((quarter ? uprightQuarter(input, quarter) : input) as never);
+    const flat = await flattenIfBent(e.flattener, input, indra.rotation);
     timings.bend = since(t);
-    if (flattened.status === "unwarped") {
+    if (flat) {
       t = performance.now();
-      input = flattened.canvas as unknown as Canvas;
+      input = flat.canvas;
       indra = await e.indra.convert(input as never);
       timings.flatten = since(t);
     }

@@ -199,6 +199,8 @@ To measure:
 
 ## How it works
 
+### Document read
+
 Indra reads each page first. When the page is a bent photo, [ArbDR](https://github.com/chaoyunwang/ArbDR) flattens it and Indra reads it again. When fewer than 30% of Indra's lines are below confidence 0.97 and the page has no math, its reading is the result. Other pages go through Paddle's document pipeline (layout, tables, formulas), with Indra's lines and confident readings inside it. Then fusion rules fix word breaks, inline math and common misreadings. [docs/how-it-works.md](docs/how-it-works.md) shows each stage, the model it uses and why.
 
 ```mermaid
@@ -226,10 +228,27 @@ flowchart TD
   repairs --> md
 ```
 
+### Text lines
+
+Indra reads the page and finds its turn, its tilt and its lines. A bent photo is flattened by the same rule as in a document read, and Indra reads it again. Each line box then goes back through the flattening and the turn, so it is on the image as given.
+
+```mermaid
+flowchart TD
+  input["Image or PDF page"] --> kind{"Image or PDF page?"}
+  kind -- PDF page --> pdf["Indra reads the page: its text layer<br>when that passes the checks, else OCR"]
+  kind -- image --> indra["Indra reads the page:<br>turn, tilt, lines with confidence"]
+  indra --> bent{"Portrait page (upright or turned a quarter)<br>bent more than 2 degrees?"}
+  bent -- yes --> flat["ArbDR flattens the page,<br>Indra reads it again"]
+  flat --> back["Each box mapped back through<br>the flattening and the turn"]
+  bent -- no --> turnback["Each box mapped back through the turn"]
+  pdf --> lines["Lines: text, box, confidence"]
+  back --> lines
+  turnback --> lines
+```
+
 ## Limits
 
 - A landscape photo is not flattened, because ArbDR's input is portrait and landscape slides measured as bent.
-- Text lines (`ocr`, `recognize`) are Indra's reading. snow-ocr does not flatten the page for them, and Paddle does not read the lines that Indra is not sure of, as it does in a document read. Indra also finds the page orientation: on 344 turned pages it was correct on 91.9%, and Paddle's classifier, which document reads use, on 99.4%.
 - We tested the GPU on one card: an RTX 3050 laptop GPU in WSL2, with Node.js 22, Bun, the release binary and the `:cuda` image.
 
 ## License

@@ -59,10 +59,10 @@ export class SnowOcrService {
   /**
    * Reads an image (one page) or a PDF (every page) as text lines, each with
    * its box and confidence, with no layout or Markdown. The same in both
-   * modes; quick mode loads only Indra.
+   * modes; in quick mode ArbDR loads on the first bent photo.
    */
   recognize(input: FileInput): Promise<TextPage[]> {
-    return this.enqueue(input, (engines, kind, bytes) => readLinesFile(engines.indra, kind, bytes));
+    return this.enqueue(input, (engines, kind, bytes) => readLinesFile(engines, kind, bytes));
   }
 
   /** Reads an image (one page) or a PDF (every page) as document pages: blocks in reading order and Markdown. */

@@ -5,26 +5,27 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
-import type { IndraOcrService } from "ppu-indra-ocr";
 import { deviceProfile } from "../device/profile.ts";
-import { openIndra, uprightQuarter } from "../engines/indra.ts";
+import { uprightQuarter } from "../engines/indra.ts";
 import { sessionSettings } from "../engines/session.ts";
 import type { Rect } from "../fusion/geometry.ts";
 import type { TextPage } from "../page/types.ts";
 import { readLinesFile } from "./line-reader.ts";
+import { closeEngines, openEngines, type Engines } from "./page-reader.ts";
 
 const SAMPLE = fileURLToPath(new URL("../../assets/sample-page.png", import.meta.url));
+const PHOTO = fileURLToPath(new URL("../../assets/sample-photo.jpg", import.meta.url));
 const HEADING = "Heat Flow in a Thin Rod";
 
-let indra: IndraOcrService;
+let engines: Engines;
 beforeAll(async () => {
-  indra = await openIndra({ ...sessionSettings(deviceProfile("quick", { gpu: false, workers: 1 })), onSessionFallback: () => {} });
+  engines = await openEngines("quick", { ...sessionSettings(deviceProfile("quick", { gpu: false, workers: 1 })), onSessionFallback: () => {} }, null);
 });
-afterAll(() => indra.destroy());
+afterAll(() => closeEngines(engines));
 
 async function linesOf(bytes: Uint8Array): Promise<TextPage> {
   const pages: TextPage[] = [];
-  for await (const p of readLinesFile(indra, "image", bytes)) pages.push(p);
+  for await (const p of readLinesFile(engines, "image", bytes)) pages.push(p);
   expect(pages).toHaveLength(1);
   return pages[0]!;
 }
@@ -75,8 +76,24 @@ test("uprightQuarter turns a page by Indra's rotation to upright", async () => {
       ctx.rotate(-Math.PI / 2);
     }
     ctx.drawImage(img, 0, 0);
-    const read = await indra.convert(turned as never);
-    const upright = await indra.convert(uprightQuarter(turned, read.rotation as 90 | 270) as never);
+    const read = await engines.indra.convert(turned as never);
+    const upright = await engines.indra.convert(uprightQuarter(turned, read.rotation as 90 | 270) as never);
     expect(upright.rotation).toBe(0);
   }
 }, 120_000);
+
+test("flattens a bent photo and keeps its line boxes on the photo", async () => {
+  const page = await linesOf(new Uint8Array(await readFile(PHOTO)));
+  expect(page.timings.flatten).toBeGreaterThan(0);
+  // The heading and the header are read whole on the flattened page.
+  expect(page.text).toContain(HEADING);
+  expect(page.text).toContain("Field Notes on Heat");
+  for (const l of page.lines) {
+    expect(l.box.x0).toBeGreaterThanOrEqual(0);
+    expect(l.box.y0).toBeGreaterThanOrEqual(0);
+    expect(l.box.x1).toBeLessThanOrEqual(page.width);
+    expect(l.box.y1).toBeLessThanOrEqual(page.height);
+  }
+  // Reading order runs down the photo: the heading is above the last line.
+  expect(headingBox(page).y0).toBeLessThan(page.lines.at(-1)!.box.y0);
+}, 180_000);

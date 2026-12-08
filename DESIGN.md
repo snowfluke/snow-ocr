@@ -195,14 +195,18 @@ Corners are rounded in four steps: 4px for the page image and the focus outline,
 ### Buttons
 - **Shape:** 8px radius, 1px Line border, min-width 88px, min-height 40px.
 - **Default:** Paper background, Ink text, Label type.
-- **Primary** ("Choose a file"): Glacier background and border, Paper text. It is a `label` around a visually hidden file input; focus on the input outlines the label.
-- **Small** (status, pager, Copy, Download): min-width 72px, min-height 34px, 0.9375rem.
+- **Primary** ("Convert", min-width 120px, at the toolbar's right end): Glacier background and border, Paper text. It is the only action that reads.
+- **Choose a file:** a default button: a `label` around a visually hidden file input; focus on the input outlines the label.
+- **Small** (status, samples, zoom, pager, Copy, Download): min-width 72px, min-height 34px, 0.9375rem.
 - **Hover** (inside `@media (hover: hover)`): border becomes Glacier; primary background becomes Glacier Strong.
 - **Disabled:** opacity 0.5. During a read, "Choose a file" gets `aria-disabled="true"`.
 - **Copy:** text changes to "Copied" for 1.8 s.
 
 ### Mode switch
-A `fieldset` of two radios, Quick and Document, on a Paper track with a 1px Line border and 3px padding. Each option is min-width 96px. Checked: Glacier background, Paper text. Unchecked: Ink 2, Ink on hover. Disabled during a read at opacity 0.5. Changing the mode reads the file again.
+A `fieldset` of two radios, Quick and Document, on a Paper track with a 1px Line border and 3px padding. Each option is min-width 96px. Checked: Glacier background, Paper text. Unchecked: Ink 2, Ink on hover. Disabled during a read at opacity 0.5. Changing the mode reads nothing; Convert reads in the chosen mode.
+
+### Samples
+"Samples" in Ink 2, then three small buttons: Page, PDF, Curled photo (made from the sample page by `scripts/sample-photo`). The chosen sample has `aria-pressed="true"`: Glacier Wash background, Glacier border, Glacier Strong text. Choosing a sample or a file loads it into the page pane and reads nothing; the Page sample is chosen on load.
 
 ### Model status line
 One line of Ink 2 text with a progress bar (max 320px, 6px high, Line track, Glacier value) and small buttons. The states are those of `ModelState` in `app.ts`:
@@ -217,11 +221,11 @@ One line of Ink 2 text with a progress bar (max 320px, 6px high, Line track, Gla
 | ready | line hidden | none |
 
 ### Read status line
-Same style as the model line. It shows "Opening the models", "Waiting for the … models", "Reading page N of M" or "Reading the page", then "Read N pages in T s" or "Read the page in T s". A failed read shows "The read stopped: …" in Danger with a Try again button.
+Same style as the model line. It shows "Convert reads NAME in … mode." before a read, "… reads this file when its models finish downloading." while a read waits (the controls stay free, and a new choice drops the waiting read), "Reading page N of M: S s" or "Reading the page: S s" with an indeterminate progress bar while a read runs, then "Read N pages in T s" or "Read the page in T s". A failed read shows "The read stopped: …" in Danger with a Try again button.
 
 ### Panes
 Paper, 12px radius, Pane shadow, no border. The pane head is min-height 56px with 10px 16px padding.
-- **Page pane:** the page as an SVG image with one `rect` per block region. The pager (Previous, "Page N of M", Next) shows for PDFs only. When snow-ocr transformed the page, regions are not drawn and an Ink 2 note says so.
+- **Page pane:** the page as an SVG image with one `rect` per block region. Zoom out, the level ("Fit", 150%, 200%, 300%) and Zoom in sit in its head; zoomed, the page scrolls inside the pane. The pager (Previous, "Page N of M", Next) shows for PDFs only. When snow-ocr transformed the page, regions are not drawn and an Ink 2 note says so.
 - **Markdown pane:** tabs (Preview, Markdown) left, Copy and Download right. Tabs follow the ARIA tab pattern with left and right arrow keys. Preview renders the Markdown with KaTeX for math; tables have dividers between rows only and a bold first row. The Markdown tab shows the raw text in mono.
 - **Page label:** for a multi-page read, the preview puts "Page N" (Fine, Ink 2) before each page's blocks. It is a data marker and the scroll target for the pager, not a heading style.
 

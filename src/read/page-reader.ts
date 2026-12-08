@@ -5,10 +5,9 @@ import type { IndraOcrService, Page as IndraPage } from "ppu-indra-ocr";
 import type { DocumentResult, PaddleOcrService } from "ppu-paddle-ocr";
 import type { ReadMode } from "../device/profile.ts";
 import { indraBlocks, indraPlacedLines, medianLineHeight, MIN_TILT_DEGREES, openIndra, TINY_PRINT_PX, untilted, upscale } from "../engines/indra.ts";
-import { bendOf, closeArbdr, openArbdr, type Arbdr } from "../engines/arbdr.ts";
 import { openPaddle, paddleBlocks } from "../engines/paddle.ts";
 import { installIndraAssist, type AssistedPaddle } from "../engines/indra-assist.ts";
-import { canMeasureBend, shouldFlatten } from "./page-curl.ts";
+import { FLATTENING } from "./page-curl.ts";
 import { indraIsEnough } from "./page-route.ts";
 import type { EngineSession, GpuProvider } from "../engines/session.ts";
 import { fusePage } from "../fusion/fuse-page.ts";
@@ -17,23 +16,19 @@ import type { Page } from "../page/types.ts";
 
 export type Engines =
   | { mode: "quick"; indra: IndraOcrService }
-  | { mode: "document"; indra: IndraOcrService; paddle: PaddleOcrService; assisted: AssistedPaddle; arbdr: Arbdr };
+  | { mode: "document"; indra: IndraOcrService; paddle: PaddleOcrService; assisted: AssistedPaddle };
 
 /** Opens the engines on the CPU; with `gpu`, the fixed-shape models (Paddle's layout, ArbDR) go to the GPU. */
 export async function openEngines(mode: ReadMode, session: EngineSession, gpu: GpuProvider): Promise<Engines> {
   const indra = await openIndra(session);
   if (mode === "quick") return { mode, indra };
-  const paddle = await openPaddle(session, gpu);
-  const arbdr = await openArbdr(session, gpu);
-  return { mode, indra, paddle, assisted: installIndraAssist(paddle, indra), arbdr };
+  const paddle = await openPaddle(session, gpu, FLATTENING);
+  return { mode, indra, paddle, assisted: installIndraAssist(paddle, indra) };
 }
 
 export async function closeEngines(e: Engines): Promise<void> {
   await e.indra.destroy();
-  if (e.mode === "document") {
-    await e.paddle.destroy();
-    await closeArbdr(e.arbdr);
-  }
+  if (e.mode === "document") await e.paddle.destroy();
 }
 
 /** RGBA pixels, as a rendered PDF page arrives, drawn on a canvas the engines accept. */
@@ -67,13 +62,13 @@ export async function readPage(e: Engines, input: Canvas, paddleResult?: Documen
   // A bent photo is flattened before the rest reads it (page-curl.ts). A page
   // Indra found turned a quarter is left to Paddle's orientation classifier,
   // and a PDF page arrives with Paddle's reading already done.
-  if (e.mode === "document" && !paddleResult && indra.rotation === 0 && canMeasureBend(input)) {
+  if (e.mode === "document" && !paddleResult && indra.rotation === 0) {
     t = performance.now();
-    const bend = await bendOf(input, e.arbdr);
+    const flattened = await e.paddle.unwarp(input as never);
     timings.bend = since(t);
-    if (shouldFlatten(bend)) {
+    if (flattened.status === "unwarped") {
       t = performance.now();
-      input = await bend.flatten();
+      input = flattened.canvas as unknown as Canvas;
       indra = await e.indra.convert(input as never);
       timings.flatten = since(t);
     }

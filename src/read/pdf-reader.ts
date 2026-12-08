@@ -3,13 +3,12 @@
 //
 // Document mode goes through ppu-paddle-ocr's PDF reader, which calls back
 // into `recognizeDocumentPage` for each rendered page. The callback returns
-// Paddle's result (or an empty one) with snow-ocr's page attached as `snow`, and the reader
-// passes extra fields through to the page it yields. (debt: that pass-through
-// is ppu-paddle-ocr 6.9.0 behaviour, not a documented contract; the PDF test
-// fails if it stops. A page-range option in the reader would remove it.)
+// Paddle's result (or an empty one) with snow-ocr's page attached as `snow`,
+// which the reader passes through, typed, to the page it yields. It reads only
+// the listed pages, so the pool can share one PDF between workers.
 import { loadPdfium, PdfiumDocument, convertPdf } from "ppu-indra-ocr/pdf";
 import type { DocumentPage, DocumentPageResult } from "ppu-paddle-ocr";
-import { recognizePdfStream, type PdfPageResult } from "ppu-paddle-ocr/pdf";
+import { recognizePdfStream, type DocumentRecognizer } from "ppu-paddle-ocr/pdf";
 import { paddleBlocks } from "../engines/paddle.ts";
 import { indraBlocks } from "../engines/indra.ts";
 import { toMarkdown } from "../page/markdown.ts";
@@ -23,12 +22,8 @@ type WithFused = DocumentPageResult & { snow?: Page };
 
 const NO_PADDLE_READING: DocumentPageResult = { markdown: "", text: "", blocks: [], rotation: 0, skew: 0, textSource: "ocr" };
 
-function fusedOf(r: PdfPageResult): Page | undefined {
-  return "snow" in r ? (r as PdfPageResult & { snow?: Page }).snow : undefined;
-}
-
-async function* readPdfDocument(e: Extract<Engines, { mode: "document" }>, bytes: Uint8Array): AsyncGenerator<Page> {
-  const recognizer = {
+async function* readPdfDocument(e: Extract<Engines, { mode: "document" }>, bytes: Uint8Array, pages: readonly number[] | undefined): AsyncGenerator<Page> {
+  const recognizer: DocumentRecognizer<WithFused> = {
     recognizeDocumentPage: async (page: DocumentPage): Promise<WithFused> => {
       const canvas = canvasFromPixels(page.data, page.width, page.height);
       // A page without a text layer goes straight to snow-ocr's own reader,
@@ -36,15 +31,14 @@ async function* readPdfDocument(e: Extract<Engines, { mode: "document" }>, bytes
       // Paddle as an image. Paddle's result is then empty: the reader only
       // reads `textSource` and passes `snow` through.
       if (!page.knownText) return { ...NO_PADDLE_READING, snow: await readPage(e, canvas) };
-      const paddle = await e.paddle.recognizeDocumentPage(page);
+      const paddle = await e.paddle.recognizeDocumentPage(page, { unwarp: false });
       if (paddle.textSource === "known") return paddle;
       return { ...paddle, snow: await readPage(e, canvas, paddle) };
     },
   };
-  for await (const r of recognizePdfStream(recognizer, bytes, { dpi: PDF_DPI })) {
-    const fused = fusedOf(r);
-    if (fused) {
-      yield fused;
+  for await (const r of recognizePdfStream(recognizer, bytes, { dpi: PDF_DPI, pages })) {
+    if (r.snow) {
+      yield r.snow;
       continue;
     }
     if (r.source === "ocr") throw new Error(`PDF page ${r.pageNumber} was read by OCR but came back without the fused page`);
@@ -78,6 +72,12 @@ async function* readPdfQuick(e: Engines, bytes: Uint8Array): AsyncGenerator<Page
   }
 }
 
-export function readPdf(e: Engines, bytes: Uint8Array): AsyncGenerator<Page> {
-  return e.mode === "document" ? readPdfDocument(e, bytes) : readPdfQuick(e, bytes);
+/**
+ * The PDF's pages in order, or only `pages` (numbers from 1) in document mode.
+ * Quick mode reads every page: ppu-indra-ocr's PDF reader has no page list.
+ */
+export function readPdf(e: Engines, bytes: Uint8Array, pages?: readonly number[]): AsyncGenerator<Page> {
+  if (e.mode === "document") return readPdfDocument(e, bytes, pages);
+  if (pages) throw new Error("quick mode reads a PDF whole; it takes no page list");
+  return readPdfQuick(e, bytes);
 }

@@ -1220,3 +1220,36 @@ built its fixture path with URL.pathname, which is "/C:/..." on Windows;
 fixed); integration tests 13 pass on macOS and Windows (the ArbDR test had
 errored on Windows without counting as a failure, because its setup ran in
 an async describe body; it now runs in beforeAll).
+
+## 2026-12-08, ppu-paddle-ocr 6.10.0: public options instead of internals
+
+snow-ocr now uses ppu-paddle-ocr 6.10.0's options (issues #175 to #183):
+`sessions` (layout and ArbDR on the GPU), its default int8 formula decoder,
+the `textLines` and `readFormula` hooks (Indra's lines and formula filter),
+`unwarping: { method: "arbdr", flatLimitDegrees: 2, skipLandscape: true }`
+with `unwarp()` before any engine reads the page, and the PDF reader's
+`pages` and typed pass-through. snow-ocr's own ArbDR port, formula decoder
+and private-member wrappers are removed. The coverage condition of the
+previous rule is gone with the port; offline it had kept one tilted and one
+perspective page from being flattened.
+
+NakaNino, `GPU=0 bun bench/run-sdk.ts document`, pool 5 x 2:
+
+| Set | 6.10.0 | 6.9.0 + snow-ocr port |
+|---|---|---|
+| 86 Benchmars originals | 0.9608, 45.5 pages/min | 0.9608, 45.0 |
+| 175 held-out | 0.9418 | 0.9418 |
+| DocUNet 130 | 0.8376 | 0.8373 |
+| Synthetic photos | 0.7216 | 0.7219 |
+| Perspective | 0.9114 | 0.9114 |
+| Tilted 5 / 15 degrees | 0.9475 / 0.9502 | 0.9475 / 0.9503 |
+| Turned 90 degrees | 0.9536 | 0.9536 |
+
+(The first pool run read 22.1 pages/min while ppu downloaded its ArbDR and
+formula models; the second 45.5.) One page at a time: median 2.4 s, slowest
+6.44 times the median. A 10-page scanned PDF: 35.3 s with one worker, 15.6 s
+with the default pool (5 workers, runs of pages), same pages in the same
+order. GPU in WSL (RTX 3050, 2 workers): 0.9610 on the originals, 0.8366 on
+DocUNet, at most 3,110 MiB, no fallback. Tests: 54 unit and 9 integration
+pass on macOS and Windows. The macOS binary read a 4-page PDF and an image
+with its own worker processes.

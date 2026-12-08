@@ -15,6 +15,7 @@ import { IndraOcrService } from "ppu-indra-ocr";
 import { installIndraAssist } from "../src/engines/indra-assist.ts";
 import { indraPlacedLines, medianLineHeight, TINY_PRINT_PX } from "../src/engines/indra.ts";
 import { openPaddle } from "../src/engines/paddle.ts";
+import { FLATTENING } from "../src/read/page-curl.ts";
 import { cacheKey, loadBench, pageImage } from "./load-cache.ts";
 
 const name = process.argv[2];
@@ -28,7 +29,7 @@ let peakRss = 0;
 const sampler = setInterval(() => (peakRss = Math.max(peakRss, process.memoryUsage().rss)), 100);
 const indra = new IndraOcrService({ session });
 await indra.initialize();
-const paddle = await openPaddle(session, null);
+const paddle = await openPaddle(session, null, FLATTENING);
 const assisted = installIndraAssist(paddle, indra);
 if (process.env.LAYOUT) {
   const { onSessionFallback: _, ...ortOptions } = session;

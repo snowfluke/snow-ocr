@@ -1,14 +1,12 @@
 // Adapter for ppu-paddle-ocr's document pipeline: layout, reading order,
 // lines, tables and formulas. Its blocks become the page's skeleton, which
 // the other engines then check.
-import * as ort from "onnxruntime-node";
 import { MODEL_PRESETS, PaddleOcrService, type DocumentBlock, type DocumentItem, type DocumentResult } from "ppu-paddle-ocr";
 import type { Rect } from "../fusion/geometry.ts";
 import { figureTextIsContent } from "../page/figure-text.ts";
 import type { Block, Line, TextRole } from "../page/types.ts";
-import { installFormulaDecoder } from "./formula-decoder.ts";
 import { modelBytes, type ModelFile } from "./model-files.ts";
-import { openFixedShape, type EngineSession, type GpuProvider } from "./session.ts";
+import type { EngineSession, GpuProvider } from "./session.ts";
 
 /**
  * PP-OCRv6 small: on the Benchmars pages it read within 0.3 points of medium
@@ -41,57 +39,29 @@ const LAYOUT: ModelFile = {
  */
 const DOCUMENT_STAGES = { enabled: true, textlineOrientation: false, deskew: false } as const;
 
-/**
- * Paddle's document service with the int8 formula decoder (formula-decoder.ts).
- * With `gpu`, the layout model, whose input size is fixed, runs on it and
- * every other model on the CPU. Paddle's unwarping is not loaded: photos are
- * flattened by ArbDR before Paddle reads them (src/read/page-curl.ts). The formula encoder also has a fixed shape but
- * stays on the CPU: its int8 file on CUDA read worse and slower (edit
- * distance 0.1761 against 0.1707, 358 against 317 ms per formula;
- * bench/RESULTS.md, 2026-12-08). Its destroy also releases the
- * decoder's sessions.
- */
-export async function openPaddle(session: EngineSession, gpu: GpuProvider): Promise<PaddleOcrService> {
-  const layout = await modelBytes(LAYOUT);
-  const service = new PaddleOcrService({ model: { ...RECOGNIZER, layout }, document: DOCUMENT_STAGES, session });
-  const gpuModels = new Set<ArrayBufferLike>([layout]);
-  const placed = gpu ? placeOnGpu(service, gpuModels, session, gpu) : null;
-  await service.initialize();
-  if (placed && placed.size !== gpuModels.size) {
-    throw new Error(`ppu-paddle-ocr changed: ${placed.size} of ${gpuModels.size} fixed-shape models reached its session factory`);
-  }
-  const { onSessionFallback: _, ...ortOptions } = session;
-  const formulas = (service as unknown as { document?: { pipeline?: { stages?: { formulas?: unknown } } } }).document?.pipeline?.stages?.formulas;
-  const release = await installFormulaDecoder(formulas, ortOptions, (file) => ort.InferenceSession.create(file, ortOptions));
-  const destroy = service.destroy.bind(service);
-  service.destroy = async () => {
-    await release();
-    await destroy();
-  };
-  return service;
-}
+/** How the page reader flattens photos, as ppu-paddle-ocr's unwarping options (the rule is in src/read/page-curl.ts). */
+export type Flattening = { method: "arbdr"; flatLimitDegrees: number; skipLandscape: boolean };
 
 /**
- * Makes ppu open the models whose bytes are in `models` on the GPU. ppu opens
- * every model through one session setting, so this wraps its session factory
- * and picks by buffer: ppu hands a caller's ArrayBuffer to the factory as is.
- * ponytail: depends on ppu-paddle-ocr 6.9.0's private `_createSession` (the
- * version is pinned; paddle-gpu.test.ts fails if the name goes, and
- * openPaddle throws if a model misses the factory). A per-model session
- * option in ppu would replace it.
+ * Paddle's document service. Its unwarping is loaded for `unwarp()`, which
+ * the page reader calls itself, before any engine reads the page; every read
+ * passes `unwarp: false`. With `gpu`, the models whose input size is fixed
+ * (layout and ArbDR's three stages) run on it and every other model on the
+ * CPU: on an RTX 3050 the layout model ran 9 times faster on CUDA and
+ * SLANet_plus 5 times slower, and the int8 formula encoder read worse and
+ * slower (edit distance 0.1761 against 0.1707; bench/RESULTS.md, 2026-12-08).
  */
-export function placeOnGpu(service: PaddleOcrService, models: ReadonlySet<ArrayBufferLike>, session: EngineSession, gpu: GpuProvider): Set<ArrayBufferLike> {
-  const s = service as unknown as { _createSession?: (data: Uint8Array) => Promise<ort.InferenceSession> };
-  const ownFactory = s._createSession?.bind(service);
-  if (!ownFactory) throw new Error("ppu-paddle-ocr changed: PaddleOcrService._createSession is gone");
-  // The models that reached the factory, so the caller can check none was missed.
-  const placed = new Set<ArrayBufferLike>();
-  s._createSession = (data) => {
-    if (!models.has(data.buffer)) return ownFactory(data);
-    placed.add(data.buffer);
-    return openFixedShape(data, session, gpu);
-  };
-  return placed;
+export async function openPaddle(session: EngineSession, gpu: GpuProvider, flattening: Flattening): Promise<PaddleOcrService> {
+  const onGpu = gpu ? { executionProviders: [gpu] } : null;
+  const service = new PaddleOcrService({
+    model: { ...RECOGNIZER, layout: await modelBytes(LAYOUT) },
+    document: DOCUMENT_STAGES,
+    unwarping: { enabled: true, ...flattening },
+    session,
+    ...(onGpu ? { sessions: { layout: onGpu, unwarping: onGpu } } : {}),
+  });
+  await service.initialize();
+  return service;
 }
 
 const rectOf = (b:{ x: number; y: number; width: number; height: number }): Rect => ({ x0: b.x, y0: b.y, x1: b.x + b.width, y1: b.y + b.height });

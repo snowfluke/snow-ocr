@@ -10,13 +10,10 @@
 //   line with Indra's reading anyway. Display formulas and formulas inside
 //   tables are always read.
 //
-// Debt: ppu-paddle-ocr 6.9.0 has no options for either, so this replaces
-// private members of the service and of its document pipeline. The version is
-// pinned in package.json, and installIndraAssist throws at start-up if a
-// member it needs is gone. Upstream options for a text source and a formula
-// filter would clear this.
+// Both go through ppu-paddle-ocr's document hooks (`textLines`, `readFormula`).
 import type { IndraOcrService } from "ppu-indra-ocr";
-import type { DocumentResult, PaddleOcrService } from "ppu-paddle-ocr";
+import type { Canvas } from "@napi-rs/canvas";
+import type { DocumentResult, DocumentTextLine, FormulaContext, PaddleOcrService, TextLinesContext } from "ppu-paddle-ocr";
 import { intervalIou, type Rect } from "../fusion/geometry.ts";
 import type { PlacedLine } from "../fusion/match-lines.ts";
 import type { LineBox } from "./indra.ts";
@@ -67,38 +64,6 @@ const INLINE_MATH = /\$[^$]+\$/;
 const SAME_BOX_X = 0.9;
 const SAME_BOX_Y = 0.8;
 
-type PageCanvas = { width: number; height: number };
-type Region = { label: string; box: PaddleBox };
-type Reading = { text: string; box: PaddleBox; confidence: number };
-type FormulaReading = { latex: string; confidence: number };
-
-/** The private members of PaddleOcrService 6.9.0 and its document pipeline that this uses. */
-type PaddleInternals = {
-  detector: { run(page: unknown): Promise<PaddleBox[]> };
-  readDocumentText(page: PageCanvas, known: readonly unknown[], hooks: unknown): Promise<Reading[]>;
-  document?: {
-    pipeline: {
-      makeUpright(image: PageCanvas, source: unknown, options: unknown): Promise<{ canvas: PageCanvas }>;
-      stages: {
-        layout: { run(page: PageCanvas): Promise<Region[]> };
-        formulas?: { run(page: PageCanvas, box: PaddleBox): Promise<FormulaReading> };
-      };
-    };
-  };
-};
-
-/** What the hooks know about the page being read; null outside a call to the assisted reader. */
-type PageState = {
-  indra: readonly PlacedLine[];
-  /** Indra's detector boxes on the page as given; reused while Paddle keeps the same frame and paints no formula over it. */
-  boxes: readonly LineBox[];
-  /** True when Paddle neither turned nor straightened the page, so Indra's boxes share its frame. */
-  sameFrame: boolean;
-  regions: readonly Region[];
-  /** Formula boxes pix2text-mfr read on this page; their pixels are painted over before text is read. */
-  formulasRead: PaddleBox[];
-};
-
 /** What the page reader already knows about a page when it hands it to Paddle. */
 export type IndraReading = {
   /** Indra's lines, with text and confidence (indraPlacedLines). */
@@ -108,7 +73,7 @@ export type IndraReading = {
 };
 
 /** Reads a page with Paddle's document pipeline, helped by what Indra read. */
-export type AssistedPaddle = (page: PageCanvas, indra: IndraReading) => Promise<DocumentResult>;
+export type AssistedPaddle = (page: Canvas, indra: IndraReading) => Promise<DocumentResult>;
 
 const rectOf = (b: PaddleBox): Rect => ({ x0: b.x, y0: b.y, x1: b.x + b.width, y1: b.y + b.height });
 const sameBox = (a: Rect, b: Rect) => intervalIou(a.x0, a.x1, b.x0, b.x1) >= SAME_BOX_X && intervalIou(a.y0, a.y1, b.y0, b.y1) >= SAME_BOX_Y;
@@ -121,92 +86,45 @@ const holdsCentre = (outer: Rect, inner: Rect) => {
 /** The one Indra line in the same place as `box`, or null when there is none or more than one. */
 function indraLineAt(box: Rect, indra: readonly PlacedLine[]): PlacedLine | null {
   const found = indra.filter((l) => sameBox(box, l.rect));
-  return found.length === 1 ? found[0] : null;
+  return found.length === 1 ? found[0]! : null;
 }
 
 /** True when pix2text-mfr's reading of this region would be replaced by Indra's line anyway. */
-function indraHasFormula(page: PageState, box: PaddleBox): boolean {
-  const region = page.regions.find((r) => r.box === box);
-  if (region?.label !== "inline_formula") return false;
-  const rect = rectOf(box);
-  if (page.regions.some((r) => r.label === "table" && holdsCentre(rectOf(r.box), rect))) return false;
-  const lines = page.indra.filter((l) => holdsCentre(l.rect, rect));
-  return lines.length === 1 && INLINE_MATH.test(lines[0].text);
+function indraHasFormula(formula: FormulaContext, indra: readonly PlacedLine[]): boolean {
+  if (!formula.sameFrame || formula.region.label !== "inline_formula") return false;
+  const rect = rectOf(formula.region.box);
+  if (formula.regions.some((r) => r.label === "table" && holdsCentre(rectOf(r.box), rect))) return false;
+  const lines = indra.filter((l) => holdsCentre(l.rect, rect));
+  return lines.length === 1 && INLINE_MATH.test(lines[0]!.text);
 }
 
 /**
- * Makes Paddle's document pipeline find text lines with `indra`'s detector, and
- * returns the reader that also routes recognition and formulas by Indra's page
- * reading. Paddle's own text step still runs around it (the filter for lines a
- * PDF text layer covers, right-to-left order, extra scripts). Paddle's own
- * detector still checks PDF text layers.
+ * The page's text lines for Paddle: Indra's detector boxes, padded as Paddle's
+ * detector pads them, each with Indra's reading when Indra was sure of it and
+ * the line is still where Indra saw it.
  */
+async function textLinesOf(page: TextLinesContext, indra: IndraOcrService, given: IndraReading): Promise<DocumentTextLine[]> {
+  // Paddle paints over the formulas it read before it reads text, and a fresh
+  // pass finds no lines there; the page reader's boxes still have them. So they
+  // are reused only when nothing was painted.
+  const reuse = page.sameFrame && page.formulasRead.length === 0;
+  const boxes: readonly LineBox[] = reuse ? given.boxes : await indra.detect(page.canvas as never);
+  const painted = page.formulasRead.map(rectOf);
+  return boxes.map(([x0, y0, x1, y1]) => {
+    const box = paddleBoxOf([x0, y0, x1, y1], page.canvas.width, page.canvas.height);
+    const line = page.sameFrame ? indraLineAt({ x0, y0, x1, y1 }, given.lines) : null;
+    const keep = line && line.conf >= KEEP_INDRA_MIN_CONFIDENCE && !line.text.includes("$") && !painted.some((f) => overlaps(f, line.rect));
+    return keep ? { box, text: line.text, confidence: line.conf } : { box };
+  });
+}
+
+/** The reader that runs Paddle's document pipeline with Indra's lines and formula readings. */
 export function installIndraAssist(paddle: PaddleOcrService, indra: IndraOcrService): AssistedPaddle {
-  const p = paddle as unknown as PaddleInternals;
-  const readText = p.readDocumentText;
-  const pipeline = p.document?.pipeline;
-  if (typeof readText !== "function" || typeof p.detector?.run !== "function" || typeof pipeline?.makeUpright !== "function" || typeof pipeline.stages?.layout?.run !== "function") {
-    throw new Error("ppu-paddle-ocr changed: a private member the Indra assist needs is gone (readDocumentText, detector, document.pipeline.makeUpright or stages.layout)");
-  }
-  let page: PageState | null = null;
-
-  const makeUpright = pipeline.makeUpright.bind(pipeline);
-  pipeline.makeUpright = async (image, source, options) => {
-    const upright = await makeUpright(image, source, options);
-    if (page) page.sameFrame = upright.canvas === image;
-    return upright;
-  };
-  const layout = pipeline.stages.layout;
-  const runLayout = layout.run.bind(layout);
-  layout.run = async (canvas) => {
-    const regions = await runLayout(canvas);
-    if (page) page.regions = regions;
-    return regions;
-  };
-  const formulas = pipeline.stages.formulas;
-  if (formulas) {
-    const readFormula = formulas.run.bind(formulas);
-    // An empty reading makes the pipeline read the region as text, which the
-    // fusion then replaces with Indra's line.
-    formulas.run = async (canvas, box) => {
-      if (page?.sameFrame && indraHasFormula(page, box)) return { latex: "", confidence: 0 };
-      const reading = await readFormula(canvas, box);
-      if (page && reading.latex !== "") page.formulasRead.push(box);
-      return reading;
-    };
-  }
-
-  p.readDocumentText = async (canvas, known, hooks) => {
-    // Paddle paints over the display formulas it read before it reads text,
-    // and a fresh pass finds no lines there; the page reader's boxes still
-    // have them. So they are reused only when nothing was painted.
-    const reuse = page?.sameFrame && page.formulasRead.length === 0;
-    const boxes: readonly LineBox[] = reuse && page ? page.boxes : await indra.detect(canvas as never);
-    const detected = boxes.map(([x0, y0, x1, y1]) => ({ tight: { x0, y0, x1, y1 }, box: paddleBoxOf([x0, y0, x1, y1], canvas.width, canvas.height) }));
-    const kept: Reading[] = [];
-    let rest = detected.map((d) => d.box);
-    if (page?.sameFrame && known.length === 0) {
-      const state = page;
-      const painted = state.formulasRead.map(rectOf);
-      rest = [];
-      for (const { tight, box } of detected) {
-        const line = indraLineAt(tight, state.indra);
-        const keep = line && line.conf >= KEEP_INDRA_MIN_CONFIDENCE && !line.text.includes("$") && !painted.some((f) => overlaps(f, line.rect));
-        if (keep) kept.push({ text: line.text, box, confidence: line.conf });
-        else rest.push(box);
-      }
-    }
-    const detector = { run: async () => rest };
-    const read = await readText.call(Object.create(p, { detector: { value: detector } }), canvas, known, hooks);
-    return [...kept, ...read];
-  };
-
-  return async (canvas, { lines, boxes }) => {
-    page = { indra: lines, boxes, sameFrame: false, regions: [], formulasRead: [] };
-    try {
-      return await paddle.recognizeDocument(canvas as never);
-    } finally {
-      page = null;
-    }
-  };
+  return (canvas, given) =>
+    paddle.recognizeDocument(canvas as never, {
+      // The page reader flattens a photo before it calls this.
+      unwarp: false,
+      textLines: (page) => textLinesOf(page, indra, given),
+      readFormula: (formula) => !indraHasFormula(formula, given.lines),
+    });
 }

@@ -9,7 +9,7 @@
         "@napi-rs/canvas": "^1.2.1",
         "onnxruntime-node": "1.31.1",
         "ppu-indra-ocr": "0.3.0",
-        "ppu-paddle-ocr": "6.9.0",
+        "ppu-paddle-ocr": "6.10.0",
       },
       "devDependencies": {
         "@types/bun": "^1.4.5",
@@ -129,7 +129,7 @@
 
     "ppu-ocv": ["ppu-ocv@4.0.1", "", { "dependencies": { "@napi-rs/canvas": "^1.0.0", "@techstark/opencv-js": "^5.0.0-release.1" }, "peerDependencies": { "@shopify/react-native-skia": ">=1.0.0" }, "optionalPeers": ["@shopify/react-native-skia"] }, "sha512-vULFg0CUALPxs+OYMQZl7GQwAY8cGuWUxeJ2Xvg5nYac2fnEvp1jJp5093MXQj3VFfDBCzpGHQkbyeHLvl+S6g=="],
 
-    "ppu-paddle-ocr": ["ppu-paddle-ocr@6.9.0", "", { "dependencies": { "ppu-ocv": "^4.0.1" }, "peerDependencies": { "@embedpdf/pdfium": "^2.15.1", "@shopify/react-native-skia": ">=1.0.0", "onnxruntime-node": "^1.23.2", "onnxruntime-react-native": "^1.23.2", "onnxruntime-web": "^1.23.2" }, "optionalPeers": ["@embedpdf/pdfium", "@shopify/react-native-skia", "onnxruntime-node", "onnxruntime-react-native", "onnxruntime-web"], "bin": { "ppu-paddle-ocr": "cli/index.js" } }, "sha512-QC0iLHdocW23kB072ilt9ArVL0upxMemk6VICC5indvKs/n6tLmC3Wo4Htrg2XjWmfzpIPKnNu2StbEuPrvxvg=="],
+    "ppu-paddle-ocr": ["ppu-paddle-ocr@6.10.0", "", { "dependencies": { "ppu-ocv": "^4.0.1" }, "peerDependencies": { "@embedpdf/pdfium": "^2.15.1", "@shopify/react-native-skia": ">=1.0.0", "onnxruntime-node": "^1.23.2", "onnxruntime-react-native": "^1.23.2", "onnxruntime-web": "^1.23.2" }, "optionalPeers": ["@embedpdf/pdfium", "@shopify/react-native-skia", "onnxruntime-node", "onnxruntime-react-native", "onnxruntime-web"], "bin": { "ppu-paddle-ocr": "cli/index.js" } }, "sha512-lqrgQYmqvdUn73gDRZhuh8dKLtf6wvRw8W+UQ2fzI32XXBxL/RLBVBHuy3+RHaWgJNFlQDCVz48DFxr39p4dqQ=="],
 
     "require-from-string": ["require-from-string@2.0.2", "", {}, "sha512-Xf0nWe6RseziFMu+Ap9biiUbmplq6S9/p+7w7YXP/JBHhrUDDUhwa+vANyubuqfZWTveU//DYVGsDG7RKL/vEw=="],
 

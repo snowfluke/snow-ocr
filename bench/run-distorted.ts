@@ -12,9 +12,8 @@ import * as ort from "onnxruntime-node";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { IndraOcrService } from "ppu-indra-ocr";
 import { MODEL_PRESETS, PaddleOcrService } from "ppu-paddle-ocr";
-import { installFormulaDecoder } from "../src/engines/formula-decoder.ts";
 import { installIndraAssist } from "../src/engines/indra-assist.ts";
-import { openArbdr } from "../src/engines/arbdr.ts";
+import { FLATTENING } from "../src/read/page-curl.ts";
 import { readPage, type Engines } from "../src/read/page-reader.ts";
 import { scorePage } from "./benchmars-score.ts";
 import { distortedPath, KINDS } from "./distort.ts";
@@ -39,13 +38,12 @@ else {
   const paddle = new PaddleOcrService({
     model,
     document: { enabled: true, textlineOrientation: variant === "textline", deskew: false },
+    // ArbDR flattens bent photos before the page is read, as in src (page-curl.ts).
+    unwarping: { enabled: true, ...FLATTENING },
     session,
   });
   await paddle.initialize();
-  const { onSessionFallback: _, ...ortOptions } = session;
-  await installFormulaDecoder((paddle as unknown as { document: { pipeline: { stages: { formulas: unknown } } } }).document.pipeline.stages.formulas, ortOptions, (file) => ort.InferenceSession.create(file, ortOptions));
-  // ArbDR flattens bent photos before the page is read, as in src (page-curl.ts).
-  engines = { mode: "document", indra, paddle, assisted: installIndraAssist(paddle, indra), arbdr: await openArbdr(session, null) };
+  engines = { mode: "document", indra, paddle, assisted: installIndraAssist(paddle, indra) };
 }
 
 const { items } = await loadBench();

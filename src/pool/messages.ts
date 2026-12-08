@@ -12,7 +12,8 @@ export type WorkerConfig = PoolConfig & { gpu: GpuProvider };
 
 export type FileKind = "image" | "pdf";
 
-export type ToWorker = { type: "job"; jobId: number; kind: FileKind; bytes: Uint8Array } | { type: "stop" };
+/** A job is one file; `pdfPages` (numbers from 1) limits a PDF to those pages, so workers can share one PDF. */
+export type ToWorker = { type: "job"; jobId: number; kind: FileKind; bytes: Uint8Array; pdfPages?: readonly number[] } | { type: "stop" };
 
 export type FromWorker =
   | { type: "ready" }

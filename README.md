@@ -127,6 +127,7 @@ On every machine, the pool starts workers when files wait, and stops a worker af
 
 - Workers: the CPU cores divided by 2, or the memory minus 2 GB divided by 2.7 GB, whichever is smaller.
 - Threads for each worker: the CPU cores divided by the workers, 4 at most.
+- A PDF in document mode is shared between the workers, in runs of pages, two runs for each worker.
 - Example: 20 cores and 120 GB give 10 workers with 2 threads each.
 
 To get the GPU:
@@ -156,8 +157,7 @@ Indra reads each page first. When the page is a bent photo, [ArbDR](https://gith
 
 ## Limits
 
-- One PDF goes to one worker.
-- snow-ocr uses internal parts of `ppu-paddle-ocr` 6.9.0 (its session factory, formula service, document pipeline and PDF reader), so `package.json` pins that version.
+- In quick mode, one PDF goes to one worker, because ppu-indra-ocr's PDF reader has no page list. In document mode the workers share a PDF.
 - A landscape photo is not flattened, because ArbDR's input is portrait and landscape slides measured as bent.
 - We tested the GPU on one card: an RTX 3050 laptop GPU in WSL2, with Node.js 22, Bun, the release binary and the `:cuda` image.
 

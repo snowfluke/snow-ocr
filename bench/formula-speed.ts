@@ -9,7 +9,6 @@ import path from "node:path";
 import * as ort from "onnxruntime-node";
 import { createCanvas, loadImage, type Canvas } from "@napi-rs/canvas";
 import { MODEL_PRESETS, PaddleOcrService } from "ppu-paddle-ocr";
-import { installFormulaDecoder } from "../src/engines/formula-decoder.ts";
 
 type Det = { category_type: string; poly: number[]; ignore?: boolean; latex?: string };
 type OmniPage = { layout_dets: Det[]; page_info: { image_path: string } };
@@ -45,17 +44,13 @@ for (const p of all.filter((p) => sample.formula_pages.includes(p.page_info.imag
 const threads = Number(process.env.THREADS ?? 1);
 const session = { executionProviders: ["cpu"], intraOpNumThreads: threads, interOpNumThreads: 1 };
 const encoderEp = process.env.ENC_EP;
-/** Encoder providers per variant; null is ppu-paddle-ocr's own decoding. */
-// ppu's own decoding takes about 4.8 CPU s a formula, so the provider comparison leaves it out.
-const variants: Record<string, string[] | null> = encoderEp ? { int8: ["cpu"], [`int8-${encoderEp}`]: [encoderEp] } : { ppu: null, int8: ["cpu"] };
+/** Encoder providers per variant. Since 6.10.0, ppu-paddle-ocr's default formula model is the int8 one with a decoder cache. */
+const variants: Record<string, string[]> = encoderEp ? { int8: ["cpu"], [`int8-${encoderEp}`]: [encoderEp] } : { int8: ["cpu"] };
 const readings: Record<string, string[]> = {};
 for (const [name, encoderEps] of Object.entries(variants)) {
-  const paddle = new PaddleOcrService({ model: MODEL_PRESETS["v6-small"], document: { enabled: true, tables: false, orientation: false, textlineOrientation: false }, session });
+  const paddle = new PaddleOcrService({ model: MODEL_PRESETS["v6-small"], document: { enabled: true, tables: false, orientation: false, textlineOrientation: false }, session, sessions: { formulaEncoder: { executionProviders: encoderEps } } });
   await paddle.initialize();
   const mfr = (paddle as unknown as { document: { pipeline: { stages: { formulas: { run(c: unknown, b: Box): Promise<{ latex: string }> } } } } }).document.pipeline.stages.formulas;
-  const release = encoderEps
-    ? await installFormulaDecoder(mfr, session, (file) => ort.InferenceSession.create(file, { ...session, executionProviders: encoderEps }))
-    : async () => {};
   await mfr.run(crops[0].canvas, crops[0].box); // warm-up
   const out: string[] = [];
   const t = process.cpuUsage(), w = performance.now();
@@ -63,9 +58,7 @@ for (const [name, encoderEps] of Object.entries(variants)) {
   const d = process.cpuUsage(t), wall = performance.now() - w;
   readings[name] = out;
   const meanNed = crops.reduce((s, c, i) => s + ned(norm(out[i]), c.ref), 0) / crops.length;
-  const same = readings.ppu ? out.filter((r, i) => r === readings.ppu[i]).length : crops.length;
   const sameInt8 = readings.int8 ? out.filter((r, i) => r === readings.int8[i]).length : crops.length;
-  console.log(`${name.padEnd(10)} formulas ${crops.length}  NED ${meanNed.toFixed(4)}  identical to ppu ${same}  to int8 ${sameInt8}  empty ${out.filter((r) => !norm(r)).length}  CPU ${Math.round((d.user + d.system) / 1000 / crops.length)} ms/formula  wall ${Math.round(wall / crops.length)} ms/formula`);
-  await release();
+  console.log(`${name.padEnd(10)} formulas ${crops.length}  NED ${meanNed.toFixed(4)}  same as int8 on the CPU ${sameInt8}  empty ${out.filter((r) => !norm(r)).length}  CPU ${Math.round((d.user + d.system) / 1000 / crops.length)} ms/formula  wall ${Math.round(wall / crops.length)} ms/formula`);
   await paddle.destroy();
 }

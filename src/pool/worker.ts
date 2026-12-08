@@ -11,7 +11,7 @@ const config: WorkerConfig = JSON.parse(process.argv.at(-1)!);
 
 async function runJob(engines: Engines, m: Extract<ToWorker, { type: "job" }>) {
   try {
-    for await (const page of readFile(engines, m.kind, m.bytes)) send({ type: "page", jobId: m.jobId, page });
+    for await (const page of readFile(engines, m.kind, m.bytes, m.pdfPages)) send({ type: "page", jobId: m.jobId, page });
     send({ type: "job-done", jobId: m.jobId });
   } catch (e) {
     send({ type: "job-failed", jobId: m.jobId, message: e instanceof Error ? e.message : String(e) });

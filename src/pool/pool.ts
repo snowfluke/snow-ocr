@@ -33,6 +33,8 @@ type Job = {
   id: number;
   kind: FileKind;
   bytes: Uint8Array;
+  /** The PDF pages to read, from 1; every page when absent. */
+  pdfPages?: readonly number[];
   state: JobState;
   attempts: number;
   pages: Page[];
@@ -78,10 +80,10 @@ export class WorkerPool {
     this.onNotice = onNotice;
   }
 
-  run(kind: FileKind, bytes: Uint8Array, signal?: AbortSignal): Promise<Page[]> {
+  run(kind: FileKind, bytes: Uint8Array, signal?: AbortSignal, pdfPages?: readonly number[]): Promise<Page[]> {
     if (this.closing) return Promise.reject(new Error("the pool is closed"));
     return new Promise((resolve, reject) => {
-      const job: Job = { id: this.nextId++, kind, bytes, state: "queued", attempts: 0, pages: [], resolve, reject };
+      const job: Job = { id: this.nextId++, kind, bytes, pdfPages, state: "queued", attempts: 0, pages: [], resolve, reject };
       if (signal?.aborted) return reject(signal.reason);
       signal?.addEventListener("abort", () => this.cancel(job, signal.reason), { once: true });
       this.queue.push(job);
@@ -122,7 +124,7 @@ export class WorkerPool {
     w.state = workerTransition(w.state, "busy");
     w.job = job;
     this.armPageTimer(w);
-    w.proc.send({ type: "job", jobId: job.id, kind: job.kind, bytes: job.bytes } satisfies ToWorker);
+    w.proc.send({ type: "job", jobId: job.id, kind: job.kind, bytes: job.bytes, pdfPages: job.pdfPages } satisfies ToWorker);
   }
 
   private armPageTimer(w: Worker): void {

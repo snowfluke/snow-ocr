@@ -40,7 +40,7 @@ quick mode: Indra only (also with the 2x rule)
 | Text line detection | Indra detector | +0.26 F1 points against Paddle's detector, on both halves of the test pages |
 | Text line recognition | Indra when its confidence is 0.90 or more, else PP-OCRv6 small (Paddle) | On the original pages: 0.9591 against 0.9575 at 0.97, higher on both halves. On the previews: Paddle alone 0.9609, Indra alone -1.3 points, v6 tiny -0.6 |
 | Inline math | Indra math reader | Edit distance 0.29 against 0.59 for pix2text-mfr (1,116 formulas) |
-| Display formulas | pix2text-mfr, int8 with a decoder cache | Edit distance 0.175 against 0.177 for ppu-paddle-ocr's decoding, at 320 instead of 4,838 CPU ms per formula; Indra 0.49 |
+| Display formulas | pix2text-mfr, int8 with a decoder cache (ppu-paddle-ocr's default since 6.10.0) | Edit distance 0.175 against 0.177 for the fp32 decoder without a cache, at 320 instead of 4,838 CPU ms per formula; Indra 0.49 |
 | Tables | SLANet_plus (Paddle) | TEDS 0.680; the accurate mode 0.688 needs 497 MB more; Indra 0.661 |
 
 ## Rules after fusion
@@ -74,6 +74,7 @@ GPU:
 Workers:
 
 - The pool starts a worker process only when a file waits, and stops it after 30 seconds without work.
+- A PDF in document mode is shared between the workers: the pool counts its pages and gives each worker a run of pages (two runs for each worker), then puts the pages back in order. One failed run fails the file. Quick mode reads a PDF in one worker, because ppu-indra-ocr's PDF reader has no page list.
 - Workers: the CPU cores divided by 2, or the memory minus 2 GB divided by 2.7 GB (2 GB in quick mode), whichever is smaller.
 - Threads: the CPU cores divided by the workers, 4 at most. On an Apple M1, one worker with 8 threads used 2.2 times the CPU of one with 4 threads, and it was slower.
 - Idle ONNX threads wait without spinning. This cut the CPU of a 4-thread worker by 24% at the same speed.

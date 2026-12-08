@@ -7,6 +7,8 @@ import { fileOf, type FileInput } from "./file-input.ts";
 import { deviceProfile, readModeOf, type DeviceProfile, type ReadMode } from "./device/profile.ts";
 import { sessionSettings } from "./engines/session.ts";
 import type { Page } from "./page/types.ts";
+import { countPdfPages } from "ppu-paddle-ocr/pdf";
+import { pdfPageRuns } from "./pool/pdf-split.ts";
 import { WorkerPool, type PoolNotice } from "./pool/pool.ts";
 
 export type SnowOcrOptions = {
@@ -67,7 +69,28 @@ export class SnowOcr {
   /** Reads an image (one page) or a PDF (every page). */
   async read(input: FileInput, options: { signal?: AbortSignal } = {}): Promise<Page[]> {
     const { kind, bytes } = await fileOf(input);
-    return this.pool.run(kind, bytes, options.signal);
+    // A PDF in document mode is shared between the workers, a run of pages to
+    // each (pdf-split.ts). Quick mode reads a PDF whole: ppu-indra-ocr's PDF
+    // reader has no page list.
+    const runs = kind === "pdf" && this.mode === "document" && this.device.maxWorkers > 1 ? pdfPageRuns(await countPdfPages(bytes), this.device.maxWorkers) : [];
+    if (runs.length < 2) return this.pool.run(kind, bytes, options.signal);
+    // One failed run fails the file, and the runs still waiting are cancelled.
+    const stop = new AbortController();
+    const onAbort = () => stop.abort(options.signal?.reason);
+    options.signal?.addEventListener("abort", onAbort, { once: true });
+    try {
+      const parts = await Promise.all(
+        runs.map((pages) =>
+          this.pool.run(kind, bytes, stop.signal, pages).catch((e: unknown) => {
+            stop.abort(e);
+            throw e;
+          }),
+        ),
+      );
+      return parts.flat();
+    } finally {
+      options.signal?.removeEventListener("abort", onAbort);
+    }
   }
 
   /** Lets running reads finish, then stops the worker processes. */

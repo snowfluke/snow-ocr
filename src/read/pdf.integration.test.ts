@@ -1,7 +1,7 @@
 // Loads both engines (about 2.5 GB), so it is slow; run it alone with
 // `bun test src/read`. It checks the two PDF paths and that a scanned page
-// still comes back fused through ppu-paddle-ocr's PDF reader (see the debt
-// note in pdf-reader.ts).
+// still comes back fused through ppu-paddle-ocr's PDF reader (its typed
+// pass-through of the recognizer's fields, pdf-reader.ts).
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";

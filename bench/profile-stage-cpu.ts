@@ -8,6 +8,7 @@ import { createCanvas, loadImage, type Canvas } from "@napi-rs/canvas";
 import { IndraOcrService } from "ppu-indra-ocr";
 import { indraPlacedLines } from "../src/engines/indra.ts";
 import { openPaddle } from "../src/engines/paddle.ts";
+import { FLATTENING } from "../src/read/page-curl.ts";
 import { LayoutService } from "../node_modules/ppu-paddle-ocr/core/layout/layout.service.js";
 import { BaseRecognitionService } from "../node_modules/ppu-paddle-ocr/core/base-recognition.service.js";
 import { BaseDetectionService } from "../node_modules/ppu-paddle-ocr/core/base-detection.service.js";
@@ -52,7 +53,7 @@ const threads = Number(process.env.THREADS ?? 4);
 const session = { executionProviders: ["cpu"], intraOpNumThreads: threads, interOpNumThreads: 1, extra: { session: { intra_op: { allow_spinning: "0" as const } } }, onSessionFallback: () => {} };
 const indra = new IndraOcrService({ session });
 await indra.initialize();
-const paddle = await openPaddle(session, null);
+const paddle = await openPaddle(session, null, FLATTENING);
 const assisted = installIndraAssist(paddle, indra);
 const read = async (c: Canvas) => assisted(c, { lines: indraPlacedLines(await indra.convert(c as never)), boxes: await indra.detect(c as never) });
 await read(pages[0]); // warm-up

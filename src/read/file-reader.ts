@@ -13,8 +13,8 @@ async function decodeImage(bytes: Uint8Array) {
   return canvas;
 }
 
-/** The file's pages in order: one for an image, one per PDF page. */
-export async function* readFile(engines: Engines, kind: FileKind, bytes: Uint8Array): AsyncGenerator<Page> {
-  if (kind === "pdf") yield* readPdf(engines, bytes);
+/** The file's pages in order: one for an image, one per PDF page (or per page of `pdfPages`, numbers from 1). */
+export async function* readFile(engines: Engines, kind: FileKind, bytes: Uint8Array, pdfPages?: readonly number[]): AsyncGenerator<Page> {
+  if (kind === "pdf") yield* readPdf(engines, bytes, pdfPages);
   else yield await readPage(engines, await decodeImage(bytes));
 }

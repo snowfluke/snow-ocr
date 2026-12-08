@@ -10,6 +10,8 @@ export type BlockView = {
   box: { x0: number; y0: number; x1: number; y1: number };
   /** The block's text, to match it with its part of the Markdown. */
   text: string;
+  /** True for a page header, footer or number, or other text the Markdown leaves out. */
+  leftOut: boolean;
 };
 
 export type PageView = {

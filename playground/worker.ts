@@ -3,6 +3,7 @@
 // playground build maps the Node-only modules to playground/browser/.
 import * as ort from "onnxruntime-web";
 import { loadPdfium, PdfiumDocument } from "ppu-indra-ocr/pdf";
+import { leftOutOfMarkdown } from "../src/page/markdown.ts";
 import type { Block, Page } from "../src/page/types.ts";
 import { closeEngines, openEngines, readPage, type Engines } from "../src/read/page-reader.ts";
 import { readPdf } from "../src/read/pdf-reader.ts";
@@ -93,9 +94,11 @@ function textOf(b: Block): string {
 }
 
 function viewOf(page: Page, index: number, frame: { width: number; height: number }, image: ImageBitmap | null, seconds: number): PageView {
-  const blocks: BlockView[] = page.blocks.map((b) => ({ kind: b.kind, box: b.box, text: textOf(b) }));
+  const blocks: BlockView[] = page.blocks.map((b) => ({ kind: b.kind, box: b.box, text: textOf(b), leftOut: leftOutOfMarkdown(b) }));
   // Turned, straightened or flattened pages have boxes on the page as read, not on the original.
-  const boxesFitImage = page.rotation === 0 && page.timings.flatten === undefined && page.width === frame.width && page.height === frame.height;
+  // A PDF page's size is rounded on one side and not on the other, so it may differ by a pixel.
+  const sameSize = Math.abs(page.width - frame.width) <= 2 && Math.abs(page.height - frame.height) <= 2;
+  const boxesFitImage = page.rotation === 0 && page.timings.flatten === undefined && sameSize;
   return { index, markdown: page.markdown, blocks, width: page.width, height: page.height, boxesFitImage, image, seconds };
 }
 

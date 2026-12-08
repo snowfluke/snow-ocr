@@ -93,6 +93,7 @@ progress::-moz-progress-bar { background: var(--glacier); }
 .page-view svg rect { fill: transparent; stroke: transparent; stroke-width: 2; vector-effect: non-scaling-stroke; transition: fill 160ms cubic-bezier(0.2, 0.8, 0.2, 1), stroke 160ms cubic-bezier(0.2, 0.8, 0.2, 1); cursor: pointer; }
 
 .page-view svg rect.lit { fill: var(--glacier-wash); stroke: var(--glacier); }
+.page-view svg rect.left-out { stroke-dasharray: 6 4; cursor: help; }
 .note { margin: 0; padding: 0 16px 16px; color: var(--ink-2); font-size: 0.9375rem; max-width: 72ch; }
 
 .tabs { display: flex; flex-wrap: wrap; gap: 4px; }

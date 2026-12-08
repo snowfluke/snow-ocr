@@ -78,6 +78,16 @@ function fenced(code: string): string {
   return `${fence}\n${code}\n${fence}`;
 }
 
+/**
+ * True for a block the Markdown leaves out: page headers, footers and page
+ * numbers ("furniture"), a formula region nobody could read, and a figure
+ * whose text is part of the picture.
+ */
+export function leftOutOfMarkdown(block: Block): boolean {
+  if (block.kind === "text") return block.role === "furniture" || block.role === "unread-formula";
+  return block.kind === "figure" && !block.textIsContent;
+}
+
 function blockMarkdown(block: Block): string {
   switch (block.kind) {
     case "table":
@@ -89,9 +99,9 @@ function blockMarkdown(block: Block): string {
     case "heading":
       return `${"#".repeat(block.level)} ${block.lines.map(lineMarkdown).join(" ")}`;
     case "figure":
-      return block.textIsContent ? joinWrapped(block.lines.map(lineMarkdown)) : "";
+      return leftOutOfMarkdown(block) ? "" : joinWrapped(block.lines.map(lineMarkdown));
     case "text": {
-      if (block.role === "furniture" || block.role === "unread-formula") return "";
+      if (leftOutOfMarkdown(block)) return "";
       const lines = block.lines.map(lineMarkdown);
       return KEEP_LINE_BREAKS.has(block.role) ? lines.join("  \n") : joinWrapped(lines);
     }

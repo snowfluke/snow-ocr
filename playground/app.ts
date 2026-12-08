@@ -200,6 +200,12 @@ function drawPage(shown: Shown): void {
     r.setAttribute("height", String(Math.max(1, b.box.y1 - b.box.y0)));
     r.setAttribute("rx", String(Math.max(4, shown.width / 300)));
     r.dataset.key = `${view.index}:${i}`;
+    if (b.leftOut) {
+      r.classList.add("left-out");
+      const title = document.createElementNS(SVG_NS, "title");
+      title.textContent = "snow-ocr leaves this text out of the Markdown, as a page header, footer or number.";
+      r.append(title);
+    }
     ui.svg.append(r);
   });
 }
@@ -225,14 +231,18 @@ function goToPage(index: number): void {
   if (target) pane.scrollTo({ top: pane.scrollTop + target.getBoundingClientRect().top - pane.getBoundingClientRect().top, behavior: "smooth" });
 }
 
-function light(key: string | null): void {
+/** Lights the blocks of `keys` ("page:block", space-separated) in both panes. */
+function light(keys: string | null): void {
   for (const el of ui.preview.querySelectorAll(".lit")) el.classList.remove("lit");
   for (const el of ui.svg.querySelectorAll(".lit")) el.classList.remove("lit");
-  if (!key) return;
-  const [page] = key.split(":").map(Number);
+  if (!keys) return;
+  const list = keys.split(" ");
+  const [page] = list[0]!.split(":").map(Number);
   if (page !== current) showPage(page!);
-  blockElements.get(key)?.classList.add("lit");
-  ui.svg.querySelector(`rect[data-key="${key}"]`)?.classList.add("lit");
+  for (const key of list) {
+    blockElements.get(key)?.classList.add("lit");
+    ui.svg.querySelector(`rect[data-key="${key}"]`)?.classList.add("lit");
+  }
 }
 
 function appendPreview(view: PageView, total: number | null): void {
@@ -247,14 +257,14 @@ function appendPreview(view: PageView, total: number | null): void {
   }
   const fragment = renderMarkdown(view.markdown);
   const elements = [...fragment.children] as HTMLElement[];
-  const pairs = view.boxesFitImage ? alignBlocks(elements, view.blocks) : elements.map(() => -1);
+  const pairs = view.boxesFitImage ? alignBlocks(elements, view.blocks) : elements.map(() => []);
   elements.forEach((el, i) => {
-    if (pairs[i]! < 0) return;
-    const key = `${view.index}:${pairs[i]}`;
+    const keys = pairs[i]!.map((b) => `${view.index}:${b}`);
+    if (!keys.length) return;
     el.classList.add("block");
-    el.dataset.key = key;
+    el.dataset.key = keys.join(" ");
     el.tabIndex = 0;
-    blockElements.set(key, el);
+    for (const key of keys) blockElements.set(key, el);
   });
   ui.preview.append(fragment);
   const raw = document.createElement("span");
@@ -479,10 +489,14 @@ for (const type of ["click", "focusin"] as const) {
     const key = keyOf(e);
     if (!key) return;
     light(key);
-    ui.svg.querySelector(`rect[data-key="${key}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    ui.svg.querySelector(`rect[data-key="${key.split(" ")[0]}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   });
 }
-ui.svg.addEventListener("pointerover", (e) => light((e.target as SVGElement).dataset?.key ?? null));
+ui.svg.addEventListener("pointerover", (e) => {
+  const key = (e.target as SVGElement).dataset?.key;
+  // A region lights its whole element, and with it every region that element holds.
+  light(key ? (blockElements.get(key)?.dataset.key ?? key) : null);
+});
 ui.svg.addEventListener("pointerleave", () => light(null));
 ui.svg.addEventListener("click", (e) => {
   const key = (e.target as SVGElement).dataset?.key;

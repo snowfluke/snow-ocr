@@ -93,8 +93,10 @@ function textOf(b: Block): string {
   }
 }
 
+const isMath = (b: Block) => b.kind === "formula" || (b.kind === "text" && b.lines.length > 0 && b.lines.every((l) => l.segments.every((s) => s.kind === "math")));
+
 function viewOf(page: Page, index: number, frame: { width: number; height: number }, image: ImageBitmap | null, seconds: number): PageView {
-  const blocks: BlockView[] = page.blocks.map((b) => ({ kind: b.kind, box: b.box, text: textOf(b), leftOut: leftOutOfMarkdown(b) }));
+  const blocks: BlockView[] = page.blocks.map((b) => ({ kind: b.kind, box: b.box, text: textOf(b), leftOut: leftOutOfMarkdown(b), math: isMath(b) }));
   // Turned, straightened or flattened pages have boxes on the page as read, not on the original.
   // A PDF page's size is rounded on one side and not on the other, so it may differ by a pixel.
   const sameSize = Math.abs(page.width - frame.width) <= 2 && Math.abs(page.height - frame.height) <= 2;

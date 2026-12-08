@@ -1,7 +1,8 @@
 // Pairs the preview's top-level elements with the blocks snow-ocr found, so
 // pointing at one lights the other. Both are in reading order, so a pair is
 // searched for only ahead of the last one. Text is compared as word sets;
-// math is compared by kind, because KaTeX's output is not the LaTeX source.
+// math pairs with math,
+// because KaTeX's output is not the LaTeX source.
 import type { BlockView } from "./messages.ts";
 
 /** Share of words two texts must have in common to be one block. */
@@ -50,13 +51,13 @@ export function alignBlocks(elements: readonly Element[], blocks: readonly Block
     for (let i = next; i < Math.min(blocks.length, next + LOOKAHEAD); i++) {
       // Left-out blocks have no Markdown, so no element pairs with them.
       if (blocks[i]!.leftOut) continue;
-      const found = isMath ? blocks[i]!.kind === "formula" : blocks[i]!.kind !== "formula" && overlap(own, blockWords[i]!) >= SAME_BLOCK;
+      const found = isMath ? blocks[i]!.math : !blocks[i]!.math && overlap(own, blockWords[i]!) >= SAME_BLOCK;
       if (!found) continue;
       const paired = [i];
       // The following blocks whose words this element also holds belong to it too.
       for (let j = i + 1; j < blocks.length && !isMath; j++) {
         if (blocks[j]!.leftOut) continue;
-        if (blocks[j]!.kind === "formula" || held(own, blockWords[j]!) < HELD_BLOCK) break;
+        if (blocks[j]!.math || held(own, blockWords[j]!) < HELD_BLOCK) break;
         paired.push(j);
       }
       next = paired.at(-1)! + 1;

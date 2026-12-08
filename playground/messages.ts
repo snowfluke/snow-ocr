@@ -12,6 +12,8 @@ export type BlockView = {
   text: string;
   /** True for a page header, footer or number, or other text the Markdown leaves out. */
   leftOut: boolean;
+  /** True for a formula: a formula block, or a text block that is all math, as quick mode gives a display formula. */
+  math: boolean;
 };
 
 export type PageView = {

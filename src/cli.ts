@@ -1,17 +1,18 @@
 #!/usr/bin/env node
-// Command line: read images and PDFs, print Markdown or JSON.
+// Command line: read images and PDFs, print Markdown, text lines or JSON.
 import { readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { SnowOcr } from "./snow-ocr.ts";
-import type { Page } from "./page/types.ts";
 
 const USAGE = `Usage: snow-ocr <file>... [options]
 
 Reads images and PDFs and prints each page as Markdown.
 
 Options:
+  --lines          Print the text lines only, with no layout (with --json:
+                   each line's box and confidence)
   --quick          Indra only: faster, without layout fusion
   --workers <n>    Worker processes (default: from CPU cores and memory)
   --no-gpu         Do not use a detected GPU
@@ -23,6 +24,7 @@ Options:
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
+    lines: { type: "boolean" },
     quick: { type: "boolean" },
     workers: { type: "string" },
     "no-gpu": { type: "boolean" },
@@ -47,7 +49,8 @@ if (values.help || positionals.length === 0) {
 
 const workers = values.workers === undefined ? undefined : Number(values.workers);
 const ocr = SnowOcr.create({
-  mode: values.quick ? "quick" : "document",
+  // Text lines are read by Indra in either mode, so --lines needs only quick mode's models.
+  mode: values.quick || values.lines ? "quick" : "document",
   workers,
   gpu: !values["no-gpu"],
   onNotice: (n) => console.error(`snow-ocr: ${n.kind}: ${n.message}`),
@@ -55,21 +58,25 @@ const ocr = SnowOcr.create({
 const d = ocr.device;
 console.error(`snow-ocr: ${ocr.mode} mode, ${d.maxWorkers} worker(s) x ${d.threadsPerWorker} thread(s), ${d.gpu ? `GPU ${d.gpu.name} (${d.gpu.provider})` : "CPU"}`);
 
-const render = (pages: Page[]) =>
-  values.json ? JSON.stringify(pages, null, 2) : pages.map((p) => p.markdown).join("\n\n---\n\n");
+/** The file's output: JSON of the pages, or their text lines or Markdown. */
+async function outputOf(file: string): Promise<string> {
+  const pages = values.lines ? await ocr.recognize(file) : await ocr.recognizeDocument(file);
+  if (values.json) return JSON.stringify(pages, null, 2);
+  return pages.map((p) => ("markdown" in p ? p.markdown : p.text)).join("\n\n---\n\n");
+}
 
 if (values.out) await mkdir(values.out, { recursive: true });
 // One output file per input: "report.md", or "report.pdf.md" when another input has the same name without its extension.
 const stems = positionals.map((f) => path.parse(f).name);
 const outName = (file: string) => {
   const { name, base } = path.parse(file);
-  return `${stems.filter((s) => s === name).length > 1 ? base : name}.${values.json ? "json" : "md"}`;
+  return `${stems.filter((s) => s === name).length > 1 ? base : name}.${values.json ? "json" : values.lines ? "txt" : "md"}`;
 };
 let failed = 0;
 await Promise.all(
   positionals.map(async (file) => {
     try {
-      const text = render(await ocr.read(file));
+      const text = await outputOf(file);
       if (values.out) await writeFile(path.join(values.out, outName(file)), text);
       else console.log(positionals.length > 1 ? `<!-- ${file} -->\n${text}` : text);
     } catch (e) {

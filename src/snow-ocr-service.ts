@@ -5,10 +5,12 @@
 import { deviceProfile, readModeOf, type DeviceProfile, type ReadMode } from "./device/profile.ts";
 import { sessionSettings } from "./engines/session.ts";
 import { fileOf, type FileInput } from "./file-input.ts";
-import type { Page } from "./page/types.ts";
+import type { Page, TextPage } from "./page/types.ts";
+import type { FileKind } from "./pool/messages.ts";
 import type { PoolNotice } from "./pool/pool.ts";
 import { closeEngines, openEngines, type Engines } from "./read/page-reader.ts";
 import { readFile } from "./read/file-reader.ts";
+import { readLinesFile } from "./read/line-reader.ts";
 
 export type SnowOcrServiceOptions = {
   /** As for SnowOcr: `document` (default) or `quick`. */
@@ -54,14 +56,32 @@ export class SnowOcrService {
     this.profile = device;
   }
 
-  /** Reads an image (one page) or a PDF (every page). */
-  async read(input: FileInput): Promise<Page[]> {
+  /**
+   * Reads an image (one page) or a PDF (every page) as text lines, each with
+   * its box and confidence, with no layout or Markdown. The same in both
+   * modes; quick mode loads only Indra.
+   */
+  recognize(input: FileInput): Promise<TextPage[]> {
+    return this.enqueue(input, (engines, kind, bytes) => readLinesFile(engines.indra, kind, bytes));
+  }
+
+  /** Reads an image (one page) or a PDF (every page) as document pages: blocks in reading order and Markdown. */
+  recognizeDocument(input: FileInput): Promise<Page[]> {
+    return this.enqueue(input, (engines, kind, bytes) => readFile(engines, kind, bytes));
+  }
+
+  /** @deprecated Use recognizeDocument(), the same read under the name ppu-paddle-ocr uses. */
+  read(input: FileInput): Promise<Page[]> {
+    return this.recognizeDocument(input);
+  }
+
+  private async enqueue<T>(input: FileInput, pagesOf: (engines: Engines, kind: FileKind, bytes: Uint8Array) => AsyncGenerator<T>): Promise<T[]> {
     const engines = this.engines;
     if (!engines) throw new Error("call initialize() first");
     const { kind, bytes } = await fileOf(input);
     const run = this.queue.then(async () => {
-      const pages: Page[] = [];
-      for await (const page of readFile(engines, kind, bytes)) pages.push(page);
+      const pages: T[] = [];
+      for await (const page of pagesOf(engines, kind, bytes)) pages.push(page);
       return pages;
     });
     this.queue = run.catch(() => {});

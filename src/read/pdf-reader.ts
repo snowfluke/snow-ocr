@@ -6,7 +6,8 @@
 // Paddle's result (or an empty one) with snow-ocr's page attached as `snow`,
 // which the reader passes through, typed, to the page it yields. It reads only
 // the listed pages, so the pool can share one PDF between workers.
-import { loadPdfium, PdfiumDocument, convertPdf } from "ppu-indra-ocr/pdf";
+import type { IndraOcrService } from "ppu-indra-ocr";
+import { loadPdfium, PdfiumDocument, convertPdf, type PdfPage } from "ppu-indra-ocr/pdf";
 import type { DocumentPage, DocumentPageResult } from "ppu-paddle-ocr";
 import { recognizePdfStream, type DocumentRecognizer } from "ppu-paddle-ocr/pdf";
 import { paddleBlocks } from "../engines/paddle.ts";
@@ -47,7 +48,12 @@ async function* readPdfDocument(e: Extract<Engines, { mode: "document" }>, bytes
   }
 }
 
-async function* readPdfQuick(e: Engines, bytes: Uint8Array, pages: readonly number[] | undefined): AsyncGenerator<Page> {
+/**
+ * The PDF's pages as Indra reads them, each with its size in pixels at
+ * PDF_DPI, the frame of its boxes. Quick mode and the line reader read PDFs
+ * through here.
+ */
+export async function* indraPdfPages(indra: IndraOcrService, bytes: Uint8Array, pages: readonly number[] | undefined): AsyncGenerator<{ page: PdfPage; width: number; height: number }> {
   const pdfium = await loadPdfium();
   const doc = new PdfiumDocument(pdfium, bytes);
   let sizes: (readonly [number, number])[];
@@ -63,10 +69,15 @@ async function* readPdfQuick(e: Engines, bytes: Uint8Array, pages: readonly numb
   } finally {
     doc.close();
   }
-  for (const p of await convertPdf(e.indra, bytes, { pdfium, dpi: PDF_DPI, pages })) {
-    if (p.source === "error") throw new Error(`PDF page ${p.pageNumber}: ${p.note}`);
-    const [w, h] = sizes[p.pageNumber - 1]!;
-    const width = Math.round((w * PDF_DPI) / 72), height = Math.round((h * PDF_DPI) / 72);
+  for (const page of await convertPdf(indra, bytes, { pdfium, dpi: PDF_DPI, pages })) {
+    if (page.source === "error") throw new Error(`PDF page ${page.pageNumber}: ${page.note}`);
+    const [w, h] = sizes[page.pageNumber - 1]!;
+    yield { page, width: Math.round((w * PDF_DPI) / 72), height: Math.round((h * PDF_DPI) / 72) };
+  }
+}
+
+async function* readPdfQuick(e: Engines, bytes: Uint8Array, pages: readonly number[] | undefined): AsyncGenerator<Page> {
+  for await (const { page: p, width, height } of indraPdfPages(e.indra, bytes, pages)) {
     yield { blocks: indraBlocks(p), markdown: p.markdown ?? p.text, source: p.source === "ocr" ? "indra" : "text-layer", rotation: p.rotation, width, height, timings: p.timings };
   }
 }

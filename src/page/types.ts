@@ -57,3 +57,33 @@ export type Page = {
   /** Milliseconds per stage, and `total`. */
   timings: Record<string, number>;
 };
+
+/** One printed line of a text reading: its text, its box and how sure the reader was. */
+export type TextLine = {
+  /** The line as read; inline math stays between `$` signs. */
+  text: string;
+  /** In pixels of the image as given (for a PDF, of the page rendered at 200 dpi). */
+  box: Rect;
+  /** The recognizer's confidence, 0 to 1. */
+  confidence: number;
+};
+
+/**
+ * One page read as text lines, with no layout, tables or Markdown: what
+ * `recognize()` and `ocr()` return.
+ */
+export type TextPage = {
+  /** The lines in reading order. */
+  lines: TextLine[];
+  /** The lines' text, one per row. */
+  text: string;
+  /** Mean confidence of the lines, 0 when the page has none. */
+  confidence: number;
+  /** Degrees counter-clockwise the page was turned to read it. The boxes are on the page as given. */
+  rotation: number;
+  /** Size of the image as given, which every box refers to. */
+  width: number;
+  height: number;
+  /** Milliseconds per stage, and `total`. */
+  timings: Record<string, number>;
+};

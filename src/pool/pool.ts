@@ -4,9 +4,8 @@
 // take the whole process down, while a child process can be killed alone.
 // That is also how a hung page is ended and how a running job is cancelled.
 import { fork, type ChildProcess } from "node:child_process";
-import type { Page } from "../page/types.ts";
 import type { GpuInfo } from "../device/profile.ts";
-import type { FileKind, FromWorker, PoolConfig, ToWorker, WorkerConfig } from "./messages.ts";
+import type { FileKind, FromWorker, PoolConfig, Task, TaskResult, ToWorker, WorkerConfig } from "./messages.ts";
 import { jobTransition, workerTransition, type JobState, type WorkerState } from "./states.ts";
 
 /** A worker with nothing to do for this long is stopped, so an idle pool holds no models in memory. */
@@ -31,15 +30,16 @@ export const WORKER_ROLE_ENV = "SNOW_OCR_WORKER";
 
 type Job = {
   id: number;
+  task: Task;
   kind: FileKind;
   bytes: Uint8Array;
   /** The PDF pages to read, from 1; every page when absent. */
   pdfPages?: readonly number[];
   state: JobState;
   attempts: number;
-  pages: Page[];
+  pages: TaskResult[Task][];
   failure?: string;
-  resolve: (pages: Page[]) => void;
+  resolve: (pages: TaskResult[Task][]) => void;
   reject: (e: Error) => void;
 };
 
@@ -80,10 +80,11 @@ export class WorkerPool {
     this.onNotice = onNotice;
   }
 
-  run(kind: FileKind, bytes: Uint8Array, signal?: AbortSignal, pdfPages?: readonly number[]): Promise<Page[]> {
+  run<T extends Task>(task: T, kind: FileKind, bytes: Uint8Array, signal?: AbortSignal, pdfPages?: readonly number[]): Promise<TaskResult[T][]> {
     if (this.closing) return Promise.reject(new Error("the pool is closed"));
     return new Promise((resolve, reject) => {
-      const job: Job = { id: this.nextId++, kind, bytes, pdfPages, state: "queued", attempts: 0, pages: [], resolve, reject };
+      // The worker answers a `task` job only with that task's pages (worker.ts), so the pages are TaskResult[T].
+      const job: Job = { id: this.nextId++, task, kind, bytes, pdfPages, state: "queued", attempts: 0, pages: [], resolve: resolve as Job["resolve"], reject };
       if (signal?.aborted) return reject(signal.reason);
       signal?.addEventListener("abort", () => this.cancel(job, signal.reason), { once: true });
       this.queue.push(job);
@@ -124,7 +125,7 @@ export class WorkerPool {
     w.state = workerTransition(w.state, "busy");
     w.job = job;
     this.armPageTimer(w);
-    w.proc.send({ type: "job", jobId: job.id, kind: job.kind, bytes: job.bytes, pdfPages: job.pdfPages } satisfies ToWorker);
+    w.proc.send({ type: "job", jobId: job.id, task: job.task, kind: job.kind, bytes: job.bytes, pdfPages: job.pdfPages } satisfies ToWorker);
   }
 
   private armPageTimer(w: Worker): void {

@@ -10,5 +10,6 @@ test("rejects a thread count below one", () => {
 });
 
 test("refuses to read before initialize", async () => {
-  await expect(new SnowOcrService().read(new Uint8Array([1]))).rejects.toThrow("call initialize() first");
+  await expect(new SnowOcrService().recognizeDocument(new Uint8Array([1]))).rejects.toThrow("call initialize() first");
+  await expect(new SnowOcrService().recognize(new Uint8Array([1]))).rejects.toThrow("call initialize() first");
 });

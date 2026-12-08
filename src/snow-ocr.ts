@@ -1,12 +1,13 @@
 // The pool entry point. One call sets everything up from the machine:
-// device, pool size, threads. Files go in, pages come out. For one process
+// device, pool size, threads. Files go in; document pages or text lines come out. For one process
 // without a pool, see snow-ocr-service.ts.
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { fileOf, type FileInput } from "./file-input.ts";
 import { deviceProfile, readModeOf, type DeviceProfile, type ReadMode } from "./device/profile.ts";
 import { sessionSettings } from "./engines/session.ts";
-import type { Page } from "./page/types.ts";
+import type { Page, TextPage } from "./page/types.ts";
+import type { Task, TaskResult } from "./pool/messages.ts";
 import { countPdfPages } from "ppu-paddle-ocr/pdf";
 import { pdfPageRuns } from "./pool/pdf-split.ts";
 import { WorkerPool, type PoolNotice } from "./pool/pool.ts";
@@ -66,28 +67,47 @@ export class SnowOcr {
     return new SnowOcr(pool, device, mode);
   }
 
-  /** Reads an image (one page) or a PDF (every page). */
-  async read(input: FileInput, options: { signal?: AbortSignal } = {}): Promise<Page[]> {
+  /**
+   * Reads an image (one page) or a PDF (every page) as text lines, each with
+   * its box and confidence, with no layout or Markdown: for screenshots,
+   * cards, forms and other images that are not document pages. The same in
+   * both modes; in quick mode the workers load only Indra.
+   */
+  recognize(input: FileInput, options: { signal?: AbortSignal } = {}): Promise<TextPage[]> {
+    return this.runFile("lines", input, options.signal);
+  }
+
+  /** Reads an image (one page) or a PDF (every page) as document pages: blocks in reading order and Markdown. */
+  recognizeDocument(input: FileInput, options: { signal?: AbortSignal } = {}): Promise<Page[]> {
+    return this.runFile("pages", input, options.signal);
+  }
+
+  /** @deprecated Use recognizeDocument(), the same read under the name ppu-paddle-ocr uses. */
+  read(input: FileInput, options: { signal?: AbortSignal } = {}): Promise<Page[]> {
+    return this.recognizeDocument(input, options);
+  }
+
+  private async runFile<T extends Task>(task: T, input: FileInput, signal: AbortSignal | undefined): Promise<TaskResult[T][]> {
     const { kind, bytes } = await fileOf(input);
     // A PDF is shared between the workers, a run of pages to each (pdf-split.ts).
     const runs = kind === "pdf" && this.device.maxWorkers > 1 ? pdfPageRuns(await countPdfPages(bytes), this.device.maxWorkers) : [];
-    if (runs.length < 2) return this.pool.run(kind, bytes, options.signal);
+    if (runs.length < 2) return this.pool.run(task, kind, bytes, signal);
     // One failed run fails the file, and the runs still waiting are cancelled.
     const stop = new AbortController();
-    const onAbort = () => stop.abort(options.signal?.reason);
-    options.signal?.addEventListener("abort", onAbort, { once: true });
+    const onAbort = () => stop.abort(signal?.reason);
+    signal?.addEventListener("abort", onAbort, { once: true });
     try {
       const parts = await Promise.all(
         runs.map((pages) =>
-          this.pool.run(kind, bytes, stop.signal, pages).catch((e: unknown) => {
+          this.pool.run(task, kind, bytes, stop.signal, pages).catch((e: unknown) => {
             stop.abort(e);
             throw e;
           }),
         ),
       );
-      return parts.flat();
+      return parts.flat() as TaskResult[T][];
     } finally {
-      options.signal?.removeEventListener("abort", onAbort);
+      signal?.removeEventListener("abort", onAbort);
     }
   }
 

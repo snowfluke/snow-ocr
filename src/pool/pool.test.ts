@@ -13,7 +13,7 @@ const pool = (max: number) => new WorkerPool(FAKE, config, max, null, () => {});
 describe("WorkerPool", () => {
   test("returns the pages a worker sends", async () => {
     const p = pool(1);
-    const pages = await p.run("image", bytes("ok"));
+    const pages = await p.run("pages", "image", bytes("ok"));
     expect(pages).toHaveLength(1);
     expect(pages[0].markdown).toStartWith("pid ");
     await p.close();
@@ -21,7 +21,7 @@ describe("WorkerPool", () => {
 
   test("grows to the limit and no further", async () => {
     const p = pool(2);
-    const pages = await Promise.all(Array.from({ length: 6 }, () => p.run("image", bytes("slow"))));
+    const pages = await Promise.all(Array.from({ length: 6 }, () => p.run("pages", "image", bytes("slow"))));
     const pids = new Set(pages.map((x) => x[0].markdown));
     expect(pids.size).toBe(2);
     await p.close();
@@ -29,27 +29,27 @@ describe("WorkerPool", () => {
 
   test("rejects a job the worker reports as failed, and keeps working", async () => {
     const p = pool(1);
-    await expect(p.run("image", bytes("fail"))).rejects.toThrow("bad file");
-    expect(await p.run("image", bytes("ok"))).toHaveLength(1);
+    await expect(p.run("pages", "image", bytes("fail"))).rejects.toThrow("bad file");
+    expect(await p.run("pages", "image", bytes("ok"))).toHaveLength(1);
     await p.close();
   });
 
   test("retries once after a crash, then fails the job", async () => {
     const p = pool(1);
-    await expect(p.run("image", bytes("crash"))).rejects.toThrow("crashed twice");
-    expect(await p.run("image", bytes("ok"))).toHaveLength(1);
+    await expect(p.run("pages", "image", bytes("crash"))).rejects.toThrow("crashed twice");
+    expect(await p.run("pages", "image", bytes("ok"))).toHaveLength(1);
     await p.close();
   });
 
   test("fails waiting jobs after workers keep dying before they are ready", async () => {
     const dying = { ...config, session: { ...config.session, executionProviders: ["die-at-start"] } };
     const p = new WorkerPool(FAKE, dying, 1, null, () => {});
-    await expect(p.run("image", bytes("ok"))).rejects.toThrow("exited before they were ready");
+    await expect(p.run("pages", "image", bytes("ok"))).rejects.toThrow("exited before they were ready");
   });
 
   test("gives the GPU to no more workers than it has slots", async () => {
     const p = new WorkerPool(FAKE, config, 3, { provider: "cuda", count: 1 }, () => {});
-    const pages = await Promise.all(Array.from({ length: 9 }, () => p.run("image", bytes("slow"))));
+    const pages = await Promise.all(Array.from({ length: 9 }, () => p.run("pages", "image", bytes("slow"))));
     const workers = new Map(pages.map((x) => [x[0].markdown.split(" ")[1], x[0].markdown.endsWith("gpu cuda")]));
     expect(workers.size).toBe(3);
     expect([...workers.values()].filter(Boolean)).toHaveLength(1);
@@ -59,8 +59,8 @@ describe("WorkerPool", () => {
   test("cancels a queued job without running it", async () => {
     const p = pool(1);
     const ac = new AbortController();
-    const first = p.run("image", bytes("slow"));
-    const second = p.run("image", bytes("ok"), ac.signal);
+    const first = p.run("pages", "image", bytes("slow"));
+    const second = p.run("pages", "image", bytes("ok"), ac.signal);
     ac.abort(new Error("stop"));
     await expect(second).rejects.toThrow("stop");
     expect(await first).toHaveLength(1);

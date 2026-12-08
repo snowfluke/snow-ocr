@@ -1,8 +1,11 @@
-// REST server for the Docker image: one SnowOcr pool behind three routes.
+// REST server for the Docker image: one SnowOcr pool behind four routes.
 //
 //   POST /v1/ocr   an image or a PDF, as multipart field "file" or as the raw
 //                  body; returns { markdown, pages }, or Markdown text with
 //                  ?format=markdown
+//   POST /v1/lines the same upload read as text lines (recognize); returns
+//                  { text, pages } with each line's box and confidence, or
+//                  plain text with ?format=text
 //   GET  /health   200 while the process runs
 //   GET  /ready    200 after the warm-up page, 503 before
 //
@@ -53,6 +56,15 @@ async function uploadOf(req: Request, maxBytes: number): Promise<Uint8Array | Re
   return bytes;
 }
 
+/** The read's result, or a 422 that names why the file could not be read: an unreadable file is the caller's problem. */
+async function readOr422<T>(read: () => Promise<T>): Promise<T | Response> {
+  try {
+    return await read();
+  } catch (e) {
+    return json(422, { error: e instanceof Error ? e.message : String(e) });
+  }
+}
+
 const settings = settingsOf(process.env);
 const ocr = SnowOcr.create({ mode: settings.mode, workers: settings.workers, gpu: settings.gpu, onNotice: (n) => console.error(`snow-ocr: ${n.kind}: ${n.message}`) });
 let ready = false;
@@ -64,17 +76,19 @@ const server = Bun.serve({
     const url = new URL(req.url);
     if (req.method === "GET" && url.pathname === "/health") return json(200, { status: "ok" });
     if (req.method === "GET" && url.pathname === "/ready") return ready ? json(200, { status: "ready" }) : json(503, { status: "warming up" });
-    if (url.pathname !== "/v1/ocr") return json(404, { error: "not found" });
+    if (url.pathname !== "/v1/ocr" && url.pathname !== "/v1/lines") return json(404, { error: "not found" });
     if (req.method !== "POST") return json(405, { error: "use POST" });
     const upload = await uploadOf(req, settings.maxUploadBytes);
     if (upload instanceof Response) return upload;
-    let pages;
-    try {
-      pages = await ocr.read(upload);
-    } catch (e) {
-      // An unreadable file is the caller's problem; snow-ocr names the cause in the message.
-      return json(422, { error: e instanceof Error ? e.message : String(e) });
+    if (url.pathname === "/v1/lines") {
+      const pages = await readOr422(() => ocr.recognize(upload));
+      if (pages instanceof Response) return pages;
+      const text = pages.map((p) => p.text).join("\n\n");
+      if (url.searchParams.get("format") === "text") return new Response(text, { headers: { "content-type": "text/plain; charset=utf-8" } });
+      return json(200, { text, pages });
     }
+    const pages = await readOr422(() => ocr.recognizeDocument(upload));
+    if (pages instanceof Response) return pages;
     const markdown = pages.map((p) => p.markdown).join("\n\n---\n\n");
     if (url.searchParams.get("format") === "markdown") return new Response(markdown, { headers: { "content-type": "text/markdown; charset=utf-8" } });
     return json(200, { markdown, pages: pages.map(({ markdown, source, rotation, width, height, timings }) => ({ markdown, source, rotation, width, height, timings })) });
@@ -85,7 +99,7 @@ const d = ocr.device;
 console.error(`snow-ocr serve: http://0.0.0.0:${server.port}, ${settings.mode} mode, ${d.maxWorkers} worker(s) x ${d.threadsPerWorker} thread(s), ${d.gpu ? `GPU ${d.gpu.name}` : "CPU"}`);
 
 // One page before /ready: starts a worker and loads its models, so the first request does not wait for them.
-await ocr.read(fileURLToPath(new URL("../assets/sample-page.png", import.meta.url)));
+await ocr.recognizeDocument(fileURLToPath(new URL("../assets/sample-page.png", import.meta.url)));
 ready = true;
 console.error("snow-ocr serve: ready");
 

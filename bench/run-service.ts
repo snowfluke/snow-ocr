@@ -22,12 +22,12 @@ await mkdir(outDir, { recursive: true });
 const service = new SnowOcrService({ mode, gpu: process.env.GPU !== "0", threads: process.env.THREADS ? Number(process.env.THREADS) : undefined });
 await service.initialize();
 console.error(`mode ${mode}, ${service.device.threadsPerWorker} thread(s) default, THREADS=${process.env.THREADS ?? "-"}, gpu ${service.device.gpu?.name ?? "none"}`);
-await service.read(pageImage(items[0]!.input.src)); // warm-up, as Benchmars does
+await service.recognizeDocument(pageImage(items[0]!.input.src)); // warm-up, as Benchmars does
 
 const rows: { id: string; index: number; ms: number; f1: number | null; source: string }[] = [];
 for (const [index, it] of items.entries()) {
   const t = performance.now();
-  const [page] = await service.read(pageImage(it.input.src));
+  const [page] = await service.recognizeDocument(pageImage(it.input.src));
   const ms = performance.now() - t;
   await writeFile(path.join(outDir, `${cacheKey(it.id)}.md`), page!.markdown);
   rows.push({ id: it.id, index, ms, f1: scorePage(page!.markdown, it.reference, it.reference_extra)?.f1 ?? null, source: page!.source });

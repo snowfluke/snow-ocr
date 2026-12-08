@@ -53,7 +53,7 @@ console.error(`mode ${mode}, ${ocr.device.maxWorkers} worker(s) x ${ocr.device.t
 const t0 = performance.now();
 const rows = await Promise.all(
   items.map(async (it) => {
-    const pages = await ocr.read(pageImage(it.input.src));
+    const pages = await ocr.recognizeDocument(pageImage(it.input.src));
     const page = pages[0];
     await writeFile(path.join(outDir, `${cacheKey(it.id)}.md`), page.markdown);
     process.stderr.write(".");

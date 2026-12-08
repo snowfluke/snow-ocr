@@ -6,7 +6,8 @@ import type { FileKind } from "../pool/messages.ts";
 import { readPage, type Engines } from "./page-reader.ts";
 import { readPdf } from "./pdf-reader.ts";
 
-async function decodeImage(bytes: Uint8Array) {
+/** An image file's bytes drawn on a canvas the engines accept. */
+export async function decodeImage(bytes: Uint8Array) {
   const img = await loadImage(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength));
   const canvas = createCanvas(img.width, img.height);
   canvas.getContext("2d").drawImage(img, 0, 0);

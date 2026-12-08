@@ -2,6 +2,7 @@
 // files the pool sends, one at a time.
 import { closeEngines, openEngines, type Engines } from "../read/page-reader.ts";
 import { readFile } from "../read/file-reader.ts";
+import { readLinesFile } from "../read/line-reader.ts";
 import type { FromWorker, ToWorker, WorkerConfig } from "./messages.ts";
 
 const send = (m: FromWorker) => process.send!(m);
@@ -11,7 +12,8 @@ const config: WorkerConfig = JSON.parse(process.argv.at(-1)!);
 
 async function runJob(engines: Engines, m: Extract<ToWorker, { type: "job" }>) {
   try {
-    for await (const page of readFile(engines, m.kind, m.bytes, m.pdfPages)) send({ type: "page", jobId: m.jobId, page });
+    const pages = m.task === "lines" ? readLinesFile(engines.indra, m.kind, m.bytes, m.pdfPages) : readFile(engines, m.kind, m.bytes, m.pdfPages);
+    for await (const page of pages) send({ type: "page", jobId: m.jobId, page });
     send({ type: "job-done", jobId: m.jobId });
   } catch (e) {
     send({ type: "job-failed", jobId: m.jobId, message: e instanceof Error ? e.message : String(e) });

@@ -51,7 +51,7 @@ function markdownLines(block: Block): string[] {
 
 const reader = new SnowOcrService({ gpu: false });
 await reader.initialize();
-const [page] = await reader.read(PAGE);
+const [page] = await reader.recognizeDocument(PAGE);
 await reader.destroy();
 const image = await loadImage(PAGE);
 

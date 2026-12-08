@@ -48,10 +48,12 @@ Other page sets, which no rule was tuned on:
 npx snow-ocr page.jpg                 # print the page as Markdown
 npx snow-ocr report.pdf --out result/ # write result/report.md
 npx snow-ocr *.png --json             # pages with blocks and boxes
+npx snow-ocr id-card.jpg --lines      # print the text lines only
 ```
 
 | Option | Effect |
 |---|---|
+| `--lines` | Text lines only, with no layout. With `--json`, each line has its box and confidence |
 | `--quick` | Indra only: faster, less accurate |
 | `--workers <n>` | Number of worker processes |
 | `--no-gpu` | Use only the CPU |
@@ -62,16 +64,39 @@ With the release binary, use `./snow-ocr-linux-x64` (or the name for your platfo
 
 ## Library
 
+snow-ocr reads a file in one of two ways:
+
+| Read | Use it for | Each page has |
+|---|---|---|
+| Document | Pages of books, papers, reports and scans | `markdown`, and `blocks` in reading order: headings, paragraphs, tables as HTML, formulas as LaTeX |
+| Text lines | Screenshots, cards, forms, labels, signs | `text`, and `lines`, each with `text`, `box` and `confidence` |
+
+Read one file with one call:
+
+```ts
+import { ocr, ocrDocument } from "snow-ocr";
+
+const [card] = await ocr("id-card.jpg");
+for (const line of card.lines) console.log(line.text, line.box, line.confidence);
+
+const [page] = await ocrDocument("page.png");
+console.log(page.markdown);
+```
+
+Each call loads the models and releases them after the read, which takes seconds. To read more than one file, keep the models loaded.
+
 Read many files with a pool of worker processes:
 
 ```ts
 import { SnowOcr } from "snow-ocr";
 
 const ocr = SnowOcr.create();
-const pages = await ocr.read("scan.pdf");
-console.log(pages.map((p) => p.markdown).join("\n\n"));
+const pages = await ocr.recognizeDocument("scan.pdf");
+const lines = await ocr.recognize("screenshot.png");
 await ocr.close();
 ```
+
+Send all files at once with `Promise.all`, and the pool reads them in parallel.
 
 Read in the calling process, one file at a time:
 
@@ -80,16 +105,22 @@ import { SnowOcrService } from "snow-ocr";
 
 const reader = new SnowOcrService({ threads: 4 });
 await reader.initialize();
-const [page] = await reader.read("page.png");
+const [page] = await reader.recognizeDocument("page.png");
 await reader.destroy();
 ```
 
-- `read` takes a file path, a `Uint8Array` or an `ArrayBuffer`. An image gives one page. A PDF gives one page for each PDF page.
-- Each page has `markdown`, `blocks` (in reading order, with boxes), `source`, `rotation`, `width`, `height` and `timings`.
+| Function or method | Returns |
+|---|---|
+| `ocr(file)`, `recognize(file)` | Text pages: `text`, `lines`, `confidence` (the mean of the lines), `rotation`, `width`, `height`, `timings` |
+| `ocrDocument(file)`, `recognizeDocument(file)` | Document pages: `markdown`, `blocks`, `source`, `rotation`, `width`, `height`, `timings` |
+
+- `file` is a file path, a `Uint8Array` or an `ArrayBuffer`. An image gives one page. A PDF gives one page for each PDF page.
+- The boxes of text lines are on the image as given, also when snow-ocr turned the page to read it. For a PDF, they are on the page drawn at 200 dpi.
+- `read()` is the old name of `recognizeDocument()`. It still works.
 
 | Option | Default | Effect |
 |---|---|---|
-| `mode` | `"document"` | `"quick"` uses Indra only |
+| `mode` | `"document"` | `"quick"` uses Indra only. Text lines are the same in both modes, and quick mode loads fewer models |
 | `workers` (`SnowOcr`) | from CPU cores and memory | Number of worker processes |
 | `threads` (`SnowOcrService`) | 4 or fewer | ONNX threads for each model |
 | `gpu` | `true` | `false` uses only the CPU |
@@ -105,6 +136,7 @@ curl -F file=@page.png "http://localhost:8080/v1/ocr?format=markdown"
 | Route | Result |
 |---|---|
 | `POST /v1/ocr` | An image or a PDF, as the multipart field `file` or as the body. Returns `{ markdown, pages }`, or Markdown with `?format=markdown` |
+| `POST /v1/lines` | The same upload, read as text lines. Returns `{ text, pages }` with the lines, boxes and confidence, or plain text with `?format=text` |
 | `GET /health` | 200 when the server runs |
 | `GET /ready` | 200 when the server has read its first page |
 
@@ -158,8 +190,8 @@ To measure:
 
 | Measurement | Use |
 |---|---|
-| Pages per minute | `SnowOcr.create()`, then send all files at once (`Promise.all`) |
-| Time for one page | `SnowOcrService`, one `read` at a time |
+| Pages per minute | `SnowOcr.create()`, then send all files at once to `recognizeDocument` (`Promise.all`) |
+| Time for one page | `SnowOcrService`, one `recognizeDocument` at a time |
 
 - Read one page first and do not time it. The first read downloads and loads the models.
 - In a container with CPU or memory limits, set the workers yourself (`workers`, or `SNOW_OCR_WORKERS` for the Docker image). The pool counts the cores and memory of the host.
@@ -197,6 +229,7 @@ flowchart TD
 ## Limits
 
 - A landscape photo is not flattened, because ArbDR's input is portrait and landscape slides measured as bent.
+- Text lines (`ocr`, `recognize`) are Indra's reading. snow-ocr does not flatten the page for them, and Paddle does not read the lines that Indra is not sure of, as it does in a document read.
 - We tested the GPU on one card: an RTX 3050 laptop GPU in WSL2, with Node.js 22, Bun, the release binary and the `:cuda` image.
 
 ## License

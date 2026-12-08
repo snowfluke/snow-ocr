@@ -47,7 +47,7 @@
   "scripts": {
     "playground:build": "bun playground/build.ts",
     "playground": "bun playground/build.ts && bun playground/serve.ts",
-    "test": "bun test src/fusion src/pool src/page src/engines src/device src/read/page-route.test.ts src/snow-ocr-service.test.ts",
+    "test": "bun test src/fusion src/pool src/page src/engines src/device src/read/page-route.test.ts src/read/line-reader.test.ts src/snow-ocr-service.test.ts",
     "typecheck": "tsc -p .",
     "check-scorer": "bun bench/check-scorer.ts",
     "bench:fusion": "bun bench/score-fusion.ts",

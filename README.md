@@ -169,6 +169,31 @@ To measure:
 
 Indra reads each page first. When the page is a bent photo, [ArbDR](https://github.com/chaoyunwang/ArbDR) flattens it and Indra reads it again. When fewer than 30% of Indra's lines are below confidence 0.97 and the page has no math, its reading is the result. Other pages go through Paddle's document pipeline (layout, tables, formulas), with Indra's lines and confident readings inside it. Then fusion rules fix word breaks, inline math and common misreadings. [docs/how-it-works.md](docs/how-it-works.md) shows each stage, the model it uses and why.
 
+```mermaid
+flowchart TD
+  input["Image or PDF page"] --> layer{"PDF page with a text layer<br>that passes the checks?"}
+  layer -- yes --> pdftext["PDF text, no OCR"]
+  layer -- no --> small{"Indra's median line height<br>below 10 px?"}
+  small -- yes --> big["Indra reads the page at 2x size"]
+  small -- no --> mode{"Mode"}
+  mode -- quick --> quick["Indra reads the page"]
+  mode -- document --> indra["Indra reads the whole page:<br>turn, tilt, lines with confidence, inline math"]
+  indra --> bent{"Portrait page (upright or turned a quarter)<br>bent more than 2 degrees?"}
+  bent -- yes --> flat["ArbDR flattens the page,<br>Indra reads it again"]
+  bent -- no --> tilt{"Tilted 1 degree or more?"}
+  flat --> tilt
+  tilt -- yes --> turn["Page turned back,<br>Indra reads it again"]
+  tilt -- no --> route{"No line with $ and fewer than 30%<br>of lines below confidence 0.97?"}
+  turn --> route
+  route -- yes --> indraout["Indra's reading"]
+  route -- no --> paddle["Paddle document pipeline: orientation, layout,<br>tables, formulas, with Indra's lines<br>and its readings at confidence 0.90 or more"]
+  paddle --> fusion["Fusion rules: block rules, word breaks,<br>inline math, math variables"]
+  big & quick & indraout --> repairs["Text repairs: spacing, zeros,<br>LaTeX commands, the less-than sign"]
+  fusion --> repairs
+  pdftext --> md["Markdown"]
+  repairs --> md
+```
+
 ## Limits
 
 - A landscape photo is not flattened, because ArbDR's input is portrait and landscape slides measured as bent.

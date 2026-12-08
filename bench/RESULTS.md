@@ -1039,3 +1039,28 @@ originals):
 were earlier the same morning, not interleaved with these. 32 of 86 pages
 differ from the CPU Markdown (even 0.9556, odd 0.9660). The repacked
 library on the GPU gave the source run's Markdown on 10 of 10 pages.
+
+## 2026-12-08, where the remaining loss is, and two text repairs
+
+Loss on the originals is 0.0394 (1 - 0.9606). Of the 2,510 words snow-ocr
+prints beyond the reference and its extra text, 2,081 are also printed by at
+least half of the 11 published engines: text on the page that the reference
+leaves out (The Economist 2024-03-02 page 28 stops before the second article;
+every engine scores 0.63 to 0.71 there). Ceilings with the answer known: drop
+every word only snow-ocr adds 0.9660; also recover every reference word some
+engine reads 0.9737. A per-line dump (`IMG=data/img-orig bun
+bench/dump-lines.ts`, NakaNino, Markdown equal to the pool run on 86 of 86
+pages) puts the words only snow-ocr adds mostly on lines that kept Indra's
+reading (about 200) and pages Indra read alone (103); lines Paddle's
+recognizer read add about 21.
+
+Two repairs (src/page/text-repairs.ts), on every page: a letter o inside a
+number becomes 0 ("£100,o0o"), and a LaTeX command in text becomes inline
+math ("\lambda/2-plate"). Pool 5 x 2, `GPU=0 IMG=data/img-orig bun
+bench/run-sdk.ts document`: F1 0.9608 (even 0.9552, odd 0.9662) against
+0.9606 (0.9551 / 0.9661), 15 pages changed in the offline simulation, none
+lower; 48.9 pages/min, 12,386 MiB peak.
+
+Rejected: dropping a line-leading single character before a capital (a bullet
+read as a letter): +0.0005 on 4 pages offline, but digits removed real
+heading numbers, and the evidence is these pages only.

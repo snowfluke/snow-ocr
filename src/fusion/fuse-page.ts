@@ -4,6 +4,7 @@
 // (ppu-ocria-nano) was measured and removed: it changed the score by less
 // than the noise between the two halves of the pages.
 import { splitInlineMath } from "../page/segments.ts";
+import { repairSegment } from "../page/text-repairs.ts";
 import type { Block } from "../page/types.ts";
 import { boundingRect } from "./geometry.ts";
 import { partnerLine, type PlacedLine } from "./match-lines.ts";
@@ -74,6 +75,9 @@ export function fusePage({ blocks, rotated, indra }: FusionInput): Block[] {
 
     // 3. Variables: on a page with formulas, lone letters are math.
     if (mathPage) lines = lines.map((line) => ({ segments: line.segments.flatMap(splitMathVariables) }));
+
+    // 4. Repairs on every page: zeros read as o, LaTeX commands outside math.
+    lines = lines.map((line) => ({ segments: line.segments.flatMap(repairSegment) }));
 
     return { ...block, lines };
   });

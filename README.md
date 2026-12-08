@@ -109,13 +109,15 @@ quick mode: Indra only (also with the 2x rule)
 - Inline math: On a page with two or more formulas, a line that Indra reads with inline math gets the Indra reading. snow-ocr does not use an Indra reading that keeps a `$` sign in its text.
 - Math variables: On a page with two or more formulas, a single lowercase letter (not "a") or a form such as `f(x)` becomes inline math.
 - Spacing: The Markdown has no spaces between two Chinese or Japanese characters, or between one of them and a digit.
-- A `<` in text becomes `&lt;`, so that a renderer or the scorer does not read it as the start of an HTML tag. Pages that only Indra reads (quick mode and tiny print) get this rule and the spacing rule too.
+- Zeros: In a number, the letter o becomes 0 ("£100,o0o" becomes "£100,000"). Indra reads some zeros of The Economist's font as the letter o.
+- LaTeX outside math: A LaTeX command in text, such as `\lambda` or `\leq`, becomes inline math. Without this, the scorer counts "lambda" as a word. On the original files, the zero rule and this rule together increased F1 from 0.9606 to 0.9608 on 15 pages, and decreased no page.
+- A `<` in text becomes `&lt;`, so that a renderer or the scorer does not read it as the start of an HTML tag. Pages that only Indra reads (quick mode, tiny print and the pages that the page route gives to Indra) get this rule, the spacing rule, the zero rule and the LaTeX rule too.
 
 ## Devices and workers
 
 snow-ocr examines the machine when you call `SnowOcr.create()` or `initialize()`.
 
-- On Linux x64 with an NVIDIA GPU and the ONNX Runtime CUDA provider, two models run on the GPU: the layout model and the unwarp model. Their input size does not change from page to page. All other models stay on the CPU. The formula encoder also has a fixed input size, but on CUDA it read formulas less accurately and more slowly (edit distance 0.1761 against 0.1707 on 315 formulas, 358 against 317 ms each), so it stays on the CPU. With all models on CUDA, an RTX 3050 laptop read 6.4 pages per minute against 10.2 on the CPU, because text lines have many sizes. With the layout and unwarp models on CUDA, the same laptop in WSL2 (2 workers x 4 threads, the original files) read 38.5 and 38.0 pages per minute, against 35.5 and 35.4 on the CPU. That is 7.8% more on the mean. On the GPU, the Markdown of 32 of 86 pages changed, and on some pages a layout region moved. The F1 was 0.9608 on the GPU against 0.9606 on the CPU. The pool gives the GPU to as many workers as the GPU memory permits, at 1.6 GB for each worker (two workers used 2.4 GB together). The other workers use only the CPU. Each `SnowOcrService` takes the GPU as if it were the only process. If you run more than one `SnowOcrService` process, set `gpu: false` on the processes that must not use the GPU.
+- On Linux x64 with an NVIDIA GPU and the ONNX Runtime CUDA provider, two models run on the GPU: the layout model and the unwarp model. Their input size does not change from page to page. All other models stay on the CPU. The formula encoder also has a fixed input size, but on CUDA it read formulas less accurately and more slowly (edit distance 0.1761 against 0.1707 on 315 formulas, 358 against 317 ms each), so it stays on the CPU. With all models on CUDA, an RTX 3050 laptop read 6.4 pages per minute against 10.2 on the CPU, because text lines have many sizes. With the layout and unwarp models on CUDA, the same laptop in WSL2 (2 workers x 4 threads, the original files) read 38.5 and 38.0 pages per minute, against 35.5 and 35.4 on the CPU. That is 7.8% more on the mean. On the GPU, the Markdown of 32 of 86 pages changed, and on some pages a layout region moved. Before the zero and LaTeX rules, the F1 was 0.9608 on the GPU against 0.9606 on the CPU. The pool gives the GPU to as many workers as the GPU memory permits, at 1.6 GB for each worker (two workers used 2.4 GB together). The other workers use only the CPU. Each `SnowOcrService` takes the GPU as if it were the only process. If you run more than one `SnowOcrService` process, set `gpu: false` on the processes that must not use the GPU.
 - On Linux ARM64, macOS and Windows, the engines use the CPU. ONNX Runtime has no CUDA provider for Linux ARM64. On Windows, DirectML hung inside the graphics driver on two models. On macOS, CoreML made every engine slower on an Apple M1.
 
 The pool starts a worker process only when a file waits. It does not start more workers than the CPU cores and memory permit. Each worker gets an equal part of the CPU threads, and 4 threads at most. On an Apple M1, one worker with 8 threads used 2.2 times the CPU of one with 4 threads, and it was slower. Idle ONNX threads wait without spinning, which cut the CPU of a 4-thread worker by 24% at the same speed. A worker stops after 30 seconds without work. When a worker crashes, the pool sends the file to a new worker one time. A page that takes more than 300 seconds stops its worker, and that file fails. When three workers in a row stop before they are ready, the waiting files fail.
@@ -128,13 +130,13 @@ These results come from the 86 pages of the Benchmars OCR set (English OmniDocBe
 
 | Pipeline | Word F1 | Even half | Odd half | Median s per page, one at a time | Pages per minute, pool |
 |---|---|---|---|---|---|
-| snow-ocr document mode | 0.9606 | 0.9551 | 0.9661 | 2.1 (4 threads) | 47.4 and 47.6 (5 workers x 2 threads) |
+| snow-ocr document mode | 0.9608 | 0.9552 | 0.9662 | 2.1 (4 threads) | 47.4 and 47.6 (5 workers x 2 threads) |
 | snow-ocr quick mode | 0.8971 | | | | not measured on the original files |
 | Unlimited-OCR-2, SGLang (published, NVIDIA GB10) | 0.9573 | 0.9621 | 0.9526 | 9.4 | 29.1 (32 requests at a time) |
 | Unlimited-OCR-2, Transformers (published, NVIDIA GB10) | 0.9440 | | | 44.1 | not published |
 | Best single ppu engine (published) | 0.8981 | | | 12.5 | 16.8 |
 
-snow-ocr is 0.33 points above SGLang and 1.66 points above Transformers. On the even half of the pages, snow-ocr is 0.70 points below SGLang. On the odd half, it is 1.35 points above. The rules of the last tuning round come from the same 86 pages. Benchmars scores these same pages, so the tuning applies to the benchmark, but a different set of pages can give a different result.
+snow-ocr is 0.35 points above SGLang and 1.68 points above Transformers. On the even half of the pages, snow-ocr is 0.69 points below SGLang. On the odd half, it is 1.36 points above. The rules of the last tuning round come from the same 86 pages. Benchmars scores these same pages, so the tuning applies to the benchmark, but a different set of pages can give a different result.
 
 Benchmars marks a page as failed when the page takes more than 10 times the median time of the engine. On one page at a time with the default 4 threads, the slowest page of snow-ocr took 7.15 times the median. With 2 threads it took 8.4 times, and with 12 threads 5.15 times. No page failed.
 
@@ -164,3 +166,4 @@ The scripts read the preview files in `bench/data/img`. Add `IMG=data/img-orig` 
 | `bun run bench:sdk [document\|quick]` | Reads all pages through the public interface |
 | `bun bench/run-service.ts [document\|quick]` | Reads all pages in one process, one page at a time, as Benchmars measures page time, and checks the 10 times median limit |
 | `bun bench/compare-md.ts <folder A> <folder B>` | Compares two runs page by page, with both halves and SGLang's page scores |
+| `bun bench/dump-lines.ts` | Saves the blocks, lines and Indra's lines of each page in `bench/out/lines/`, for rules that you test without reading the pages again |

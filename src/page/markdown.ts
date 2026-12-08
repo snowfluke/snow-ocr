@@ -1,6 +1,7 @@
 // Writes blocks as Markdown. Tables are HTML because Markdown tables cannot
 // hold merged cells; inline math is `$...$` and display math `$$...$$`.
 
+import { repairMarkdownText } from "./text-repairs.ts";
 import type { Block, Line, TextRole } from "./types.ts";
 
 const MARKDOWN_SPECIAL = /[\\`*_$]/g;
@@ -41,14 +42,15 @@ const BARE_LESS_THAN = /<(?!\/?(?:table|thead|tbody|tr|td|th)\b)/g;
 const KEEP_LINE_BREAKS: ReadonlySet<TextRole> = new Set(["contents", "reference", "other"]);
 
 /**
- * Indra's own Markdown with the text rules toMarkdown applies to text: a bare
- * "<" becomes "&lt;" and the spaces between Chinese or Japanese characters go.
- * Math and table tags stay as Indra wrote them.
+ * Indra's own Markdown with the text rules the fusion and toMarkdown apply to
+ * text: the repairs of text-repairs.ts, a bare "<" becomes "&lt;", and the
+ * spaces between Chinese or Japanese characters go. Math and table tags stay
+ * as Indra wrote them.
  */
 export function tidyIndraMarkdown(markdown: string): string {
   return markdown
     .split(ENGINE_MATH)
-    .map((part, i) => (i % 2 === 1 ? part : part.replace(BARE_LESS_THAN, "&lt;").replace(UNSPACED_GAP, "$1$2")))
+    .map((part, i) => (i % 2 === 1 ? part : repairMarkdownText(part).replace(BARE_LESS_THAN, "&lt;").replace(UNSPACED_GAP, "$1$2")))
     .join("");
 }
 

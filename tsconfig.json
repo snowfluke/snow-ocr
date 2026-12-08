@@ -10,5 +10,5 @@
     "types": ["bun"],
     "lib": ["ES2023"]
   },
-  "include": ["src", "bench"]
+  "include": ["src", "bench", "serve", "scripts"]
 }

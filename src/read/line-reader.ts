@@ -35,28 +35,36 @@ export function boxOnInput(box: Rect, rotation: number, width: number, height: n
   }
 }
 
+const MS_SUFFIX = /_ms$/;
+
+/**
+ * Indra's per-page stage times, as whole milliseconds with `total`. Indra's
+ * own, because a PDF's pages come back together: a clock around each page
+ * would give the first page the time of all of them.
+ */
+function timingsOf(page: IndraPage): Record<string, number> {
+  const total = page.timings.total_ms;
+  if (total === undefined) throw new Error("Indra returned a page without total_ms");
+  const stages = Object.entries(page.timings).filter(([k]) => k !== "total_ms").map(([k, v]) => [k.replace(MS_SUFFIX, ""), Math.round(v)]);
+  return { ...Object.fromEntries(stages), total: Math.round(total) };
+}
 /** Indra's reading of a page `width` x `height` as a text page on that page's pixels. */
-export function textPageOf(page: IndraPage, width: number, height: number, ms: number): TextPage {
+export function textPageOf(page: IndraPage, width: number, height: number): TextPage {
   const lines: TextLine[] = page.lines.map((l) => ({
     text: l.text,
     box: boxOnInput({ x0: l.box[0], y0: l.box[1], x1: l.box[2], y1: l.box[3] }, page.rotation, width, height),
     confidence: l.conf,
   }));
   const confidence = lines.length ? lines.reduce((s, l) => s + l.confidence, 0) / lines.length : 0;
-  return { lines, text: lines.map((l) => l.text).join("\n"), confidence, rotation: page.rotation, width, height, timings: { indra: ms, total: ms } };
+  return { lines, text: lines.map((l) => l.text).join("\n"), confidence, rotation: page.rotation, width, height, timings: timingsOf(page) };
 }
 
 /** The file's pages as text lines: one for an image, one per PDF page (or per page of `pdfPages`, numbers from 1). */
 export async function* readLinesFile(indra: IndraOcrService, kind: FileKind, bytes: Uint8Array, pdfPages?: readonly number[]): AsyncGenerator<TextPage> {
-  let t = performance.now();
   if (kind === "pdf") {
-    for await (const { page, width, height } of indraPdfPages(indra, bytes, pdfPages)) {
-      yield textPageOf(page, width, height, Math.round(performance.now() - t));
-      t = performance.now();
-    }
+    for await (const { page, width, height } of indraPdfPages(indra, bytes, pdfPages)) yield textPageOf(page, width, height);
     return;
   }
   const canvas = await decodeImage(bytes);
-  const page = await indra.convert(canvas as never);
-  yield textPageOf(page, canvas.width, canvas.height, Math.round(performance.now() - t));
+  yield textPageOf(await indra.convert(canvas as never), canvas.width, canvas.height);
 }

@@ -229,7 +229,7 @@ flowchart TD
 ## Limits
 
 - A landscape photo is not flattened, because ArbDR's input is portrait and landscape slides measured as bent.
-- Text lines (`ocr`, `recognize`) are Indra's reading. snow-ocr does not flatten the page for them, and Paddle does not read the lines that Indra is not sure of, as it does in a document read.
+- Text lines (`ocr`, `recognize`) are Indra's reading. snow-ocr does not flatten the page for them, and Paddle does not read the lines that Indra is not sure of, as it does in a document read. Indra also finds the page orientation: on 344 turned pages it was correct on 91.9%, and Paddle's classifier, which document reads use, on 99.4%.
 - We tested the GPU on one card: an RTX 3050 laptop GPU in WSL2, with Node.js 22, Bun, the release binary and the `:cuda` image.
 
 ## License

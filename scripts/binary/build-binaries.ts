@@ -8,8 +8,8 @@
 // both the CLI and its own pool worker: the entry starts the worker when the
 // pool's WORKER_ROLE_ENV is set (src/pool/pool.ts).
 //
-// The binaries embed only ONNX Runtime's CPU library, so they read on the CPU
-// on every machine; GPU use needs the npm package (README, "Devices").
+// The binaries embed ONNX Runtime's CPU library. On Linux x64 with an NVIDIA
+// GPU, the binary fetches the CUDA provider once (scripts/binary/cuda-provider.ts).
 //
 // Usage: bun scripts/binary/build-binaries.ts [--all | --target <key>...]
 // Default: the host's target. Output: .bin-build/snow-ocr-<target>[.exe]
@@ -51,16 +51,21 @@ function entrySource(t: Target, ortVersion: string): string {
 import ortLib from "../node_modules/onnxruntime-node/bin/napi-v6/${t.ortDir}/${t.ortLib}" with { type: "file" };
 import pdfiumWasm from "../node_modules/@embedpdf/pdfium/dist/pdfium.wasm" with { type: "file" };
 import { preloadOnnxRuntime } from "../scripts/binary/native-preload.ts";
+import { ensureCudaProvider } from "../scripts/binary/cuda-provider.ts";
 
-await preloadOnnxRuntime({ "${t.ortLib}": ortLib }, "${t.ortLib}", "${ortVersion}-${t.key}");
+const nativeDir = await preloadOnnxRuntime({ "${t.ortLib}": ortLib }, "${t.ortLib}", "${ortVersion}-${t.key}");
 process.env.PPU_PADDLE_OCR_PDFIUM_WASM ??= pdfiumWasm;
 process.env.PPU_INDRA_OCR_PDFIUM_WASM ??= pdfiumWasm;
 const { WORKER_ROLE_ENV } = await import("../src/pool/pool.ts");
 if (process.env[WORKER_ROLE_ENV]) {
+  // The CLI process already put the CUDA provider next to the library, when there is a GPU.
   await import("../src/pool/worker.ts");
 } else {
   const { useWorkerScript } = await import("../src/snow-ocr.ts");
+  const { useOnnxRuntimeLibraryDir } = await import("../src/device/profile.ts");
   useWorkerScript(process.argv[1]!);
+  useOnnxRuntimeLibraryDir(nativeDir);
+  if (!process.argv.includes("--no-gpu")) await ensureCudaProvider(nativeDir, (line) => console.error(\`snow-ocr: \${line}\`));
   await import("../src/cli.ts");
 }
 `;

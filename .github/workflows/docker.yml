@@ -1,8 +1,12 @@
-# Docker image of the REST server (serve/server.ts) for linux/amd64 and
-# linux/arm64, each built on its own runner and tested there: the container
-# must become ready and read the sample page. On a published release, both are
-# pushed to ghcr.io/snowfluke/snow-ocr with the version tag and latest. Run it
-# by hand (workflow_dispatch) to build and test only.
+# Docker images of the REST server (serve/server.ts), each built on its own
+# runner and tested there: the container must become ready and read the
+# sample page.
+# - CPU image (Dockerfile), linux/amd64 and linux/arm64: tags <version> and latest.
+# - CUDA image (Dockerfile.cuda), linux/amd64: tags <version>-cuda and cuda.
+#   The runners have no GPU, so CI tests its CPU fallback; the GPU path was
+#   tested on an RTX 3050 (bench/RESULTS.md).
+# On a published release the images are pushed to ghcr.io/snowfluke/snow-ocr.
+# Run it by hand (workflow_dispatch) to build and test only.
 name: Docker image
 
 on:
@@ -110,3 +114,59 @@ jobs:
           VERSION="${TAG#v}"
           docker buildx imagetools create -t "$IMAGE:$VERSION" -t "$IMAGE:latest" $(printf "$IMAGE@sha256:%s " *)
           docker buildx imagetools inspect "$IMAGE:$VERSION"
+
+  cuda:
+    name: Build and test the CUDA image (linux/amd64)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Free disk space for the 6.5 GB image
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h /
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: Dockerfile.cuda
+          platforms: linux/amd64
+          load: true
+          tags: snow-ocr:cuda-test
+      - name: Start the container without a GPU and read the sample page
+        run: |
+          docker run -d --name snow-ocr -p 8080:8080 snow-ocr:cuda-test
+          for i in $(seq 1 90); do
+            curl -sf localhost:8080/ready && break
+            sleep 2
+          done
+          curl -sf localhost:8080/ready
+          curl -sf -F file=@assets/sample-page.png "localhost:8080/v1/ocr?format=markdown" | grep -F "Heat Flow in a Thin Rod"
+          curl -sf --data-binary @assets/sample-page.pdf localhost:8080/v1/ocr | grep -F "Aluminium"
+          docker logs snow-ocr
+          docker rm -f snow-ocr
+      - name: Log in to ghcr.io
+        if: github.event_name == 'release'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Version from the release tag, without the v
+        if: github.event_name == 'release'
+        id: version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+      - name: Push the version-cuda and cuda tags
+        if: github.event_name == 'release'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: Dockerfile.cuda
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ steps.version.outputs.version }}-cuda
+            ${{ env.IMAGE }}:cuda

@@ -1083,3 +1083,35 @@ provider library, which the binary does not embed; GPU detection now requires
 that library, so the binary reads on the CPU without errors, and the npm
 install in WSL still finds the GPU. linux-arm64 has no local test; the CI
 smoke job on an ARM runner tests it.
+
+## 2026-12-08, GPU in the binary, the :cuda image and under Node.js
+
+NakaNino, WSL2 Ubuntu 24.04, RTX 3050 Laptop (4 GB), driver 610.78, CUDA 13
+runtime and cuDNN 9 installed.
+
+- Linux x64 binary, empty cache: downloaded
+  microsoft.ml.onnxruntime.gpu.linux 1.31.1 (244,926,281 bytes, SHA-256
+  cfb5315b...c4a2, pinned in scripts/binary/cuda-provider.ts), kept
+  libonnxruntime_providers_cuda.so (284 MB) and _shared.so, and read the
+  sample image and PDF on the GPU: 2,374 MiB GPU memory, 60% peak use, no
+  fallback or error line. Second run reused the cache (8 s). `--no-gpu`: CPU,
+  identical Markdown.
+- `Dockerfile.cuda` (nvidia/cuda:13.2.0-cudnn-runtime-ubuntu24.04, 6.51 GB),
+  Docker Engine and NVIDIA Container Toolkit in WSL: `--gpus all` named the
+  RTX 3050 and read the image and the PDF (1,187 MiB GPU memory, no fallback);
+  without `--gpus` it read on the CPU with identical Markdown.
+- Node.js 22.23.5, `npm install` of the packed 0.1.1 tarball in an empty
+  folder (the install script fetched the CUDA provider), 86 originals through
+  the pool: GPU used by both workers, 36.6 pages/min; Bun 1.4.5 from the same
+  install 37.4 pages/min; Markdown identical on 86 of 86 pages.
+
+## 2026-12-08, held-out references
+
+Benchmars' references are rebuilt from OmniDocBench's annotations: blocks
+not marked `ignore`, in their `order`, text, LaTeX or HTML; header, footer,
+page_number, abandon and table go to `reference_extra`, the rest to
+`reference`. On the 86 pages this gives the same word bags as the published
+reference and reference_extra on 86 of 86 pages. `bench/data/heldout.en.json`
+holds 175 English OmniDocBench pages that are not among the 86, 25 from each
+source type, picked with a fixed seed (20261208); `BENCH=data/heldout.en.json
+IMG=data/img-heldout` runs any bench script on them.

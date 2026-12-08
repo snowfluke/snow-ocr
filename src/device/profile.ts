@@ -76,13 +76,26 @@ const RESERVED_GPU_MIB = 512;
  * and fall back.
  */
 function hasCudaProviderLibrary(): boolean {
+  if (onnxRuntimeLibraryDir) return existsSync(path.join(onnxRuntimeLibraryDir, CUDA_PROVIDER));
   let entry: string;
   try {
     entry = createRequire(import.meta.url).resolve("onnxruntime-node");
   } catch {
-    return false; // a standalone binary has no node_modules to resolve from
+    return false; // no node_modules to resolve from, and no folder set with useOnnxRuntimeLibraryDir
   }
-  return existsSync(path.join(path.dirname(entry), "..", "bin", "napi-v6", "linux", process.arch, "libonnxruntime_providers_cuda.so"));
+  return existsSync(path.join(path.dirname(entry), "..", "bin", "napi-v6", "linux", process.arch, CUDA_PROVIDER));
+}
+
+const CUDA_PROVIDER = "libonnxruntime_providers_cuda.so";
+let onnxRuntimeLibraryDir: string | null = null;
+
+/**
+ * Tells GPU detection where ONNX Runtime's library and providers are, for a
+ * standalone binary that extracts them outside node_modules
+ * (scripts/binary/cuda-provider.ts). Not exported from the package index.
+ */
+export function useOnnxRuntimeLibraryDir(dir: string): void {
+  onnxRuntimeLibraryDir = dir;
 }
 
 function nvidiaGpu(): { name: string; memoryMiB: number } | null {

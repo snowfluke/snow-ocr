@@ -15,9 +15,11 @@ export const cacheKey = (id: string) => createHash("sha1").update(id).digest("he
 const IMAGE_DIR = path.join(import.meta.dir, process.env.IMG ?? "data/img");
 export const imageTag = process.env.IMG ? `-${path.basename(process.env.IMG)}` : "";
 export const pageImage = (src: string) => path.join(IMAGE_DIR, path.basename(src));
+/** The page set: BENCH=data/heldout.en.json reads the held-out OmniDocBench pages (bench/README.md). */
+const BENCH_FILE = process.env.BENCH ?? "data/benchmars-ocr.en.json";
 
 export async function loadBench(): Promise<{ items: BenchItem[]; models: { id: string; values: Record<string, number> }[] }> {
-  const b = JSON.parse(await readFile(path.join(import.meta.dir, "data/benchmars-ocr.en.json"), "utf8"));
+  const b = JSON.parse(await readFile(path.join(import.meta.dir, BENCH_FILE), "utf8"));
   return { items: b.samples.items, models: b.models };
 }
 

@@ -60,7 +60,7 @@ snow-ocr examines the machine when you call `SnowOcr.create()` or `initialize()`
 
 GPU:
 
-- Only Linux x64 with an NVIDIA GPU and ONNX Runtime's CUDA provider library uses the GPU. The release binaries and the Docker image do not have that library, so they use the CPU.
+- Only Linux x64 with an NVIDIA GPU and ONNX Runtime's CUDA provider library uses the GPU. The npm install script downloads that library (with Bun, after `bun pm trust onnxruntime-node`). The Linux x64 binary downloads it on its first run when it finds an NVIDIA GPU. The `:cuda` image contains it. The CPU image does not, so it uses the CPU.
 - Two models run on the GPU: the layout model and the unwarp model. Their input size does not change from page to page. All other models stay on the CPU.
 - With all models on CUDA, an RTX 3050 laptop read 6.4 pages per minute against 10.2 on the CPU, because text lines have many sizes.
 - With the layout and unwarp models on CUDA, the same laptop (WSL2, 2 workers x 4 threads) read 38.5 and 38.0 pages per minute against 35.5 and 35.4 on the CPU: 7.8% more.

@@ -1,0 +1,37 @@
+# syntax=docker/dockerfile:1
+# snow-ocr REST server (serve/server.ts) with ONNX Runtime's CUDA provider, for linux/amd64.
+# Build from the repository root: docker build -f Dockerfile.cuda -t snow-ocr:cuda .
+# Run with the GPU: docker run --gpus all -p 8080:8080 snow-ocr:cuda
+# Without --gpus the container finds no GPU and reads on the CPU.
+# The host needs an NVIDIA driver for CUDA 13 and the NVIDIA Container Toolkit.
+# The Indra weights in the image are Datalab's, under a modified OpenRAIL-M license (README).
+
+FROM oven/bun:1.4.2 AS deps
+WORKDIR /app
+COPY package.json bun.lock ./
+RUN bun install --production --frozen-lockfile --ignore-scripts
+# onnxruntime-node's own install script, forced to fetch the CUDA provider (there is no GPU at build time).
+RUN cd node_modules/onnxruntime-node && ONNXRUNTIME_NODE_INSTALL=cuda12 bun script/install.js \
+  && test -f bin/napi-v6/linux/x64/libonnxruntime_providers_cuda.so
+
+FROM nvidia/cuda:13.2.0-cudnn-runtime-ubuntu24.04 AS runtime
+LABEL org.opencontainers.image.title="snow-ocr" \
+      org.opencontainers.image.description="Images and PDFs to Markdown: ppu-paddle-ocr and ppu-indra-ocr fused per line. REST server on Bun, with CUDA." \
+      org.opencontainers.image.source="https://github.com/snowfluke/snow-ocr" \
+      org.opencontainers.image.licenses="Apache-2.0"
+COPY --from=oven/bun:1.4.2 /usr/local/bin/bun /usr/local/bin/bun
+ENV NODE_ENV=production PORT=8080
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY package.json tsconfig.json ./
+COPY src ./src
+COPY serve ./serve
+COPY assets/sample-page.png ./assets/
+# ubuntu (uid 1000) comes with the Ubuntu 24.04 base.
+USER ubuntu
+# Reads the sample page once on the CPU: downloads every model into /home/ubuntu/.cache and checks that the image reads.
+RUN bun -e "import { SnowOcrService } from './src/index.ts'; const s = new SnowOcrService({ gpu: false }); await s.initialize(); const [p] = await s.read('assets/sample-page.png'); await s.destroy(); if (!p.markdown.includes('Thin Rod')) throw new Error('sample page not read');"
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=5s --start-period=120s --retries=3 \
+  CMD bun -e "fetch('http://127.0.0.1:' + (process.env.PORT ?? 8080) + '/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+CMD ["bun", "serve/server.ts"]

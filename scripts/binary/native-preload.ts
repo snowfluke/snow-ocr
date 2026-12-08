@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 PT Perkasa Pilar Utama
-// Copied from ppu-indra-ocr (scripts/binary/native-preload.ts); only the extraction folder name differs.
+// Copied from ppu-indra-ocr (scripts/binary/native-preload.ts). Changed: the extraction
+// folder name, and the function returns that folder (the CUDA provider goes there too).
 
 import { dlopen } from "bun:ffi";
 import { existsSync, mkdirSync, renameSync, rmSync, statSync } from "node:fs";
@@ -28,7 +29,7 @@ export async function preloadOnnxRuntime(
   embedded: Record<string, string>,
   mainLib: string,
   cacheKey: string
-): Promise<void> {
+): Promise<string> {
   const dir = join(tmpdir(), `snow-ocr-native-${cacheKey}`);
   mkdirSync(dir, { recursive: true });
 
@@ -52,4 +53,5 @@ export async function preloadOnnxRuntime(
 
   // Any exported symbol works; OrtGetApiBase is the stable C API entry point.
   dlopen(join(dir, mainLib), { OrtGetApiBase: { args: [], returns: "ptr" } });
+  return dir;
 }

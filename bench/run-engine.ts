@@ -70,7 +70,7 @@ async function open(id: EngineId): Promise<Runner> {
   return { convert: (b) => s.recognizeDocument(b), destroy: () => s.destroy() };
 }
 
-const bench = JSON.parse(await readFile(path.join(ROOT, "bench/data/benchmars-ocr.en.json"), "utf8"));
+const bench = JSON.parse(await readFile(path.join(ROOT, "bench", process.env.BENCH ?? "data/benchmars-ocr.en.json"), "utf8"));
 const items: { id: string; input: { src: string } }[] = bench.samples.items.filter(
   (it: { id: string }) => !only || it.id.includes(only),
 );

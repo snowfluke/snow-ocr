@@ -29,6 +29,7 @@ The other rows are the published Benchmars results. [bench/README.md](bench/READ
 | Library (Node.js 22+ or Bun 1.4+) | `npm install snow-ocr` |
 | Command line, no runtime | Download `snow-ocr-<platform>` from the [latest release](https://github.com/snowfluke/snow-ocr/releases/latest) |
 | REST server | `docker run -p 8080:8080 ghcr.io/snowfluke/snow-ocr` |
+| REST server with an NVIDIA GPU | `docker run --gpus all -p 8080:8080 ghcr.io/snowfluke/snow-ocr:cuda` |
 
 - The library and the binary download the models into `~/.cache` on the first read. The Docker image contains them.
 - Each worker needs about 2.7 GB of memory (2 GB in quick mode).
@@ -99,7 +100,12 @@ curl -F file=@page.png "http://localhost:8080/v1/ocr?format=markdown"
 | `GET /health` | 200 when the server runs |
 | `GET /ready` | 200 when the server has read its first page |
 
-Settings: `PORT` (8080), `SNOW_OCR_MODE` (`document` or `quick`), `SNOW_OCR_WORKERS`, `MAX_UPLOAD_MB` (50). The image is for the CPU, on `linux/amd64` and `linux/arm64`.
+Settings: `PORT` (8080), `SNOW_OCR_MODE` (`document` or `quick`), `SNOW_OCR_WORKERS`, `MAX_UPLOAD_MB` (50).
+
+| Tag | Platforms | Device |
+|---|---|---|
+| `latest`, `<version>` | `linux/amd64`, `linux/arm64` | CPU only |
+| `cuda`, `<version>-cuda` | `linux/amd64` | Uses the GPU with `--gpus all`, and the CPU without it. 6.5 GB, with CUDA 13 and cuDNN 9 |
 
 ## Benchmark guide
 
@@ -107,9 +113,8 @@ snow-ocr chooses its setup from the machine. You do not set it.
 
 | Machine | What snow-ocr does |
 |---|---|
-| Linux x64, NVIDIA GPU, CUDA provider installed | Layout and unwarp models on the GPU, for as many workers as the GPU memory permits (1.6 GB each). All other models on the CPU |
-| Linux ARM64 (for example NVIDIA GB10), macOS, Windows | CPU only |
-| Release binary, Docker image | CPU only |
+| Linux x64 with an NVIDIA GPU: npm package, release binary, or the `:cuda` image with `--gpus all` | Layout and unwarp models on the GPU, for as many workers as the GPU memory permits (1.6 GB each). All other models on the CPU |
+| Linux ARM64 (for example NVIDIA GB10), macOS, Windows, the CPU image | CPU only |
 
 On every machine, the pool starts workers when files wait, and stops a worker after 30 seconds without work:
 
@@ -117,11 +122,15 @@ On every machine, the pool starts workers when files wait, and stops a worker af
 - Threads for each worker: the CPU cores divided by the workers, 4 at most.
 - Example: 20 cores and 120 GB give 10 workers with 2 threads each.
 
-To get the GPU with the library:
+To get the GPU:
 
-1. Use Linux x64 with an NVIDIA driver, the CUDA 13 runtime and cuDNN 9.
-2. Install the package. With Bun, also run `bun pm trust onnxruntime-node`, because Bun does not run the script that downloads the CUDA provider. We tested the GPU with Bun only.
-3. Look at the first line of `npx snow-ocr page.png`. It names the GPU, or it says `CPU`.
+| Install | You need |
+|---|---|
+| npm package | An NVIDIA driver, the CUDA 13 runtime and cuDNN 9. With Bun, also run `bun pm trust onnxruntime-node`, because Bun does not run the script that downloads ONNX Runtime's CUDA provider |
+| Release binary | The same driver and libraries. On the first run the binary downloads the CUDA provider (245 MB, once) into `~/.cache/snow-ocr`. `--no-gpu` skips it |
+| `:cuda` image | An NVIDIA driver and the NVIDIA Container Toolkit. The image contains CUDA and cuDNN |
+
+The first line of `snow-ocr page.png` and of the server's log names the GPU, or it says `CPU`.
 
 To measure:
 
@@ -144,7 +153,7 @@ Indra reads each page first. When fewer than 30% of its lines are below confiden
 - Paddle flattens a photographed page only when its text lines bow. This rule has no test on real phone photos.
 - snow-ocr uses three internal parts of `ppu-paddle-ocr` 6.9.0, so `package.json` pins that version.
 - The thresholds of the fusion rules come from the same 86 pages that give the results.
-- We tested the GPU with Bun in WSL2 on an RTX 3050 laptop GPU. We did not test it with Node.js.
+- We tested the GPU on one card: an RTX 3050 laptop GPU in WSL2, with Node.js 22, Bun, the release binary and the `:cuda` image.
 
 ## License
 

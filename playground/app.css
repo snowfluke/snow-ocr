@@ -34,7 +34,7 @@ a { color: var(--glacier-strong); text-underline-offset: 0.18em; }
 .brand { display: flex; align-items: center; gap: 14px; min-width: 0; flex: 1 1 420px; }
 .mark { width: 40px; height: 40px; flex: none; color: oklch(80% 0.09 238); }
 .brand-text { min-width: 0; }
-.band h1 { margin: 0; font-size: 1.375rem; font-weight: 650; letter-spacing: -0.01em; }
+.band h1 { margin: 0; font-size: 1.375rem; font-weight: 400; }
 .band p { margin: 2px 0 0; color: var(--on-band); font-size: 0.9375rem; overflow-wrap: anywhere; }
 .links { display: flex; flex-wrap: wrap; gap: 20px; }
 .links a { color: var(--on-band); text-decoration: none; font-weight: 550; }
@@ -50,7 +50,7 @@ main { flex: 1; width: 100%; max-width: 1480px; margin: 0 auto; padding: 20px cl
 .modes span { display: block; min-width: 96px; padding: 7px 14px; border-radius: 6px; text-align: center; font-weight: 550; color: var(--ink-2); }
 .modes input:checked + span { background: var(--glacier); color: var(--paper); }
 .modes input:focus-visible + span { outline: 2px solid var(--glacier); outline-offset: 2px; }
-.modes input:disabled + span { opacity: 0.55; cursor: default; }
+.modes input:disabled + span { opacity: 0.5; cursor: default; }
 
 .button { display: inline-flex; align-items: center; justify-content: center; min-width: 88px; min-height: 40px; padding: 8px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); color: var(--ink); font: inherit; font-weight: 550; cursor: pointer; white-space: nowrap; }
 .button.primary { background: var(--glacier); border-color: var(--glacier); color: var(--paper); }
@@ -78,7 +78,6 @@ progress::-moz-progress-bar { background: var(--glacier); }
 .panes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--pane-gap); flex: 1; min-height: 0; }
 .pane { display: flex; flex-direction: column; min-width: 0; background: var(--paper); border-radius: 12px; box-shadow: 0 1px 2px oklch(30% 0.04 250 / 0.06), 0 8px 24px oklch(30% 0.04 250 / 0.06); }
 .pane-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; min-height: 56px; padding: 10px 16px; }
-.pane-head h2 { margin: 0; font-size: 1rem; font-weight: 650; }
 .pager { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-left: auto; font-variant-numeric: tabular-nums; color: var(--ink-2); }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
 
@@ -110,7 +109,6 @@ progress::-moz-progress-bar { background: var(--glacier); }
 .preview .block.lit { background: var(--glacier-wash); }
 .preview .block:focus-visible { outline-offset: 0; }
 .raw [data-page] { display: block; }
-.preview .failed-page { color: var(--danger); text-decoration: line-through; }
 .preview h1, .preview h2, .preview h3, .preview h4 { line-height: 1.25; margin: 1.2em 0 0.4em; }
 .preview h1 { font-size: 1.5rem; } .preview h2 { font-size: 1.25rem; } .preview h3 { font-size: 1.0625rem; }
 .preview p, .preview ul, .preview ol { margin: 0.5em 0; max-width: 75ch; }

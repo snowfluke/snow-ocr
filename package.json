@@ -1,6 +1,6 @@
 {
   "name": "snow-ocr",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Document OCR for Node.js and Bun: Paddle's layout, tables and formulas with Indra's text lines, read into Markdown. Runs on the CPU with an optional CUDA GPU.",
   "keywords": [
     "ocr",

@@ -1064,3 +1064,22 @@ lower; 48.9 pages/min, 12,386 MiB peak.
 Rejected: dropping a line-leading single character before a capital (a bullet
 read as a letter): +0.0005 on 4 pages offline, but digits removed real
 heading numbers, and the evidence is these pages only.
+
+## 2026-12-08, 0.1.1: standalone binaries and the pool's worker role
+
+Pool workers now get `SNOW_OCR_WORKER=1` and read their config from the last
+argument, so a `bun build --compile` binary can start itself as a worker.
+Pool 5 x 2 on the originals: Markdown identical to the text-repair run on 86
+of 86 pages (F1 0.9608); 44.2 and 46.6 pages/min. Pages/min of the same
+reading code today: 44.2, 46.6, 46.6, 48.9, so the run-to-run spread is about
+10%.
+
+Binaries (`bun scripts/binary/build-binaries.ts --all`, 172 to 200 MB), each
+reading two sample images and a scanned PDF from an empty folder: macOS ARM64
+(Markdown identical to the library's pool run on both pages), Windows x64 on
+NakaNino, Linux x64 in WSL2 (same Markdown as Windows). In WSL the binary
+first found the RTX 3050 and every GPU session failed to load the CUDA
+provider library, which the binary does not embed; GPU detection now requires
+that library, so the binary reads on the CPU without errors, and the npm
+install in WSL still finds the GPU. linux-arm64 has no local test; the CI
+smoke job on an ARM runner tests it.

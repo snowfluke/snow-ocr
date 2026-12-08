@@ -1,0 +1,80 @@
+# How snow-ocr reads a page
+
+snow-ocr uses two OCR engines together: `ppu-paddle-ocr` and `ppu-indra-ocr`. For each stage, it uses the model that measured best for that stage. The measurements are in [bench/RESULTS.md](../bench/RESULTS.md).
+
+## Flow
+
+```
+image or PDF
+  PDF page with a text layer that passes the checks -> PDF text, no OCR
+  other page:
+    Indra median line height < 10 px -> Indra on the page at 2x size
+    other page:
+      Indra: whole page first (tilt, lines with confidence, inline math)
+      tilt of 1 degree or more -> page turned back, Indra reads it again
+      Indra's detector: median bow of long lines > 0.04 (8 lines or more)
+        -> page is curled
+      not curled, no line with $ and fewer than 30% of lines below confidence 0.97
+        -> Indra's reading (about a third of the pages)
+      Paddle document pipeline: page orientation, unwarp (curled pages
+        only), layout, tables, formulas
+        text lines found by Indra's detector
+        lines Indra read with confidence >= 0.90 keep Indra's reading;
+          Paddle's recognizer reads the rest
+        inline formulas in a line Indra read with math skip pix2text-mfr
+      -> block rules -> word breaks -> inline math -> math variables
+      -> Markdown
+quick mode: Indra only (also with the 2x rule)
+```
+
+## Stages
+
+| Stage | Model | Why |
+|---|---|---|
+| Page route | Indra's line confidence and `$` signs | On the original pages: 34 of 86 pages skip Paddle, at -0.0007 against Paddle on every page and about 10% more pages per minute. On the previews: 0.9621 against 0.9624, 17.5% more pages per minute |
+| Page orientation | PP-LCNet_x1_0_doc_ori (Paddle) | 99.4% correct on 344 turned pages; Indra 91.9% |
+| Page tilt | Indra's measurement; Paddle's deskew off | Paddle's deskew measured a 15-degree newspaper page as -45 and read nothing; with Indra's, pages turned 15 degrees scored 0.9527 instead of 0.8829 |
+| Unwarp | UVDoc (Paddle), only on pages whose text lines bow | Synthetic photos 0.6762 to 0.7277; flat, perspective and 15-degree pages unchanged (within 0.0002). Unwarp on every page: photos 0.8207, but flat pages 0.9388 |
+| Line orientation | none | The score was the same or better without it |
+| Layout and reading order | PP-DocLayoutV3 (Paddle), int8 convolutions in the backbone and early encoder | Measured on the previews: PP-DocLayoutV4 (ppu-paddle-ocr 6.9.0): -0.38 points, lower on both halves, 134 MB; the int8 copy: 0.9628 against 0.9621, 0.9520 against 0.9533 on pages tilted 15 degrees, 6% more pages per minute |
+| Text line detection | Indra detector | +0.26 F1 points against Paddle's detector, on both halves of the test pages |
+| Text line recognition | Indra when its confidence is 0.90 or more, else PP-OCRv6 small (Paddle) | On the original pages: 0.9591 against 0.9575 at 0.97, higher on both halves. On the previews: Paddle alone 0.9609, Indra alone -1.3 points, v6 tiny -0.6 |
+| Inline math | Indra math reader | Edit distance 0.29 against 0.59 for pix2text-mfr (1,116 formulas) |
+| Display formulas | pix2text-mfr, int8 with a decoder cache | Edit distance 0.175 against 0.177 for ppu-paddle-ocr's decoding, at 320 instead of 4,838 CPU ms per formula; Indra 0.49 |
+| Tables | SLANet_plus (Paddle) | TEDS 0.680; the accurate mode 0.688 needs 497 MB more; Indra 0.661 |
+
+## Rules after fusion
+
+- Block rules: Text inside a figure stays out of the Markdown, unless the figure covers 40% or more of the page. A display formula that no math reader can read also stays out. The text stays in `blocks`.
+- Word breaks: When Indra reads the same letters and digits as Paddle in a line, Indra's word breaks replace Paddle's word breaks. When the letters of one line occur one time in the other line, Indra's breaks replace Paddle's breaks in the shared part, and Paddle keeps its letters. On the original pages this rule added 0.15 points (0.30 on one half, 0 on the other).
+- Inline math: On a page with two or more formulas, a line that Indra reads with inline math gets the Indra reading. snow-ocr does not use an Indra reading that keeps a `$` sign in its text.
+- Math variables: On a page with two or more formulas, a single lowercase letter (not "a") or a form such as `f(x)` becomes inline math.
+- Spacing: The Markdown has no spaces between two Chinese or Japanese characters, or between one of them and a digit.
+- Zeros: In a number, the letter o becomes 0 ("£100,o0o" becomes "£100,000"). Indra reads some zeros of The Economist's font as the letter o.
+- LaTeX outside math: A LaTeX command in text, such as `\lambda` or `\leq`, becomes inline math. Without this, the scorer counts "lambda" as a word. On the original files, the zero rule and this rule together increased F1 from 0.9606 to 0.9608 on 15 pages, and decreased no page.
+- A `<` in text becomes `&lt;`, so that a renderer or the scorer does not read it as the start of an HTML tag. Pages that only Indra reads (quick mode, tiny print and the pages that the page route gives to Indra) get this rule, the spacing rule, the zero rule and the LaTeX rule too.
+
+## Devices and workers
+
+snow-ocr examines the machine when you call `SnowOcr.create()` or `initialize()`.
+
+GPU:
+
+- Only Linux x64 with an NVIDIA GPU and ONNX Runtime's CUDA provider library uses the GPU. The release binaries and the Docker image do not have that library, so they use the CPU.
+- Two models run on the GPU: the layout model and the unwarp model. Their input size does not change from page to page. All other models stay on the CPU.
+- With all models on CUDA, an RTX 3050 laptop read 6.4 pages per minute against 10.2 on the CPU, because text lines have many sizes.
+- With the layout and unwarp models on CUDA, the same laptop (WSL2, 2 workers x 4 threads) read 38.5 and 38.0 pages per minute against 35.5 and 35.4 on the CPU: 7.8% more.
+- The formula encoder also has a fixed input size, but on CUDA it read formulas less accurately and more slowly (edit distance 0.1761 against 0.1707 on 315 formulas, 358 against 317 ms each). It stays on the CPU.
+- On the GPU, the Markdown of 32 of 86 pages changed and some layout regions moved. The F1 stayed the same (0.9608 against 0.9606, before the zero and LaTeX rules).
+- The pool gives the GPU to as many workers as the GPU memory permits, at 1.6 GB for each worker. Two workers used 2.4 GB together. The other workers use only the CPU.
+- Each `SnowOcrService` takes the GPU as if it were the only process. If you run more than one, set `gpu: false` on the ones that must not use the GPU.
+- Linux ARM64, macOS and Windows use the CPU. ONNX Runtime has no CUDA provider for Linux ARM64. On Windows, DirectML hung inside the graphics driver on two models. On macOS, CoreML made every engine slower on an Apple M1.
+
+Workers:
+
+- The pool starts a worker process only when a file waits, and stops it after 30 seconds without work.
+- Workers: the CPU cores divided by 2, or the memory minus 2 GB divided by 2.7 GB (2 GB in quick mode), whichever is smaller.
+- Threads: the CPU cores divided by the workers, 4 at most. On an Apple M1, one worker with 8 threads used 2.2 times the CPU of one with 4 threads, and it was slower.
+- Idle ONNX threads wait without spinning. This cut the CPU of a 4-thread worker by 24% at the same speed.
+- When a worker crashes, the pool sends the file to a new worker one time. A page that takes more than 300 seconds stops its worker, and that file fails. When three workers in a row stop before they are ready, the waiting files fail.
+- On the Apple M1 (8 GB), two workers with four threads gave the most pages per minute: 26.3 on 43 pages, against 23.2 for three workers with two threads and 12.6 for eight workers with one thread.

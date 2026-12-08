@@ -1253,3 +1253,23 @@ order. GPU in WSL (RTX 3050, 2 workers): 0.9610 on the originals, 0.8366 on
 DocUNet, at most 3,110 MiB, no fallback. Tests: 54 unit and 9 integration
 pass on macOS and Windows. The macOS binary read a 4-page PDF and an image
 with its own worker processes.
+
+## 2026-12-08, landscape photos: padding to ArbDR's shape
+
+ArbDR resizes every input to 488 x 712 (deploy/geometry_np.py, `IMG_SIZE`),
+so a landscape page is squeezed about two times sideways. The test: centre
+each landscape image on a white portrait canvas of ArbDR's shape, measure
+the bend, and read the flattened page.
+
+| Landscape pages | Bend squeezed | Bend padded |
+|---|---|---|
+| 12 flat Benchmars slides | max 1.76 | max 3.08 (2 above 2 degrees) |
+| 28 flat held-out slides | max 10.00 | max 2.80 (3 at 2.00 or above) |
+| 4 DocUNet photos | 3.18 to 14.08 | 3.09 to 14.49 |
+
+Padded and flattened, the 4 DocUNet landscape photos read 0.758 to 0.791,
+0.589 to 0.643, 0.169 to 0.194 and 0.053 to 0.086: +0.036 each on average,
++0.0011 on the 130 photos. Padding does not separate flat slides from
+photos at the 2-degree limit. Flattening only when both bends are above 3
+separates these pages, by 0.33 degrees on 4 photos, which is too few to
+trust. Landscape pages stay unflattened (`skipLandscape`).

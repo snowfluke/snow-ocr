@@ -11,7 +11,7 @@ import { PaddleOcrService } from "ppu-paddle-ocr";
 const [set, dir] = process.argv.slice(2);
 if (!set || !dir) throw new Error("usage: bun bench/bend-signal.ts <set name> <image folder>");
 // A limit no page reaches: every page is measured, none is flattened.
-const paddle = new PaddleOcrService({ unwarping: { enabled: true, method: "arbdr", flatLimitDegrees: Number.POSITIVE_INFINITY }, session: { executionProviders: ["cpu"], intraOpNumThreads: 4 } });
+const paddle = new PaddleOcrService({ unwarping: { enabled: true, method: "arbdr", flatLimitDegrees: 1e9 }, session: { executionProviders: ["cpu"], intraOpNumThreads: 4 } });
 await paddle.initialize();
 const out = path.join(import.meta.dir, "out", "bend-signal.tsv");
 const files = readdirSync(dir).filter((f) => /\.(png|jpe?g)$/i.test(f)).sort();

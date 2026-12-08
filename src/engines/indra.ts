@@ -10,7 +10,9 @@ import type { Block, Line, TextRole } from "../page/types.ts";
 import type { EngineSession } from "./session.ts";
 
 export async function openIndra(session: EngineSession): Promise<IndraOcrService> {
-  const service = new IndraOcrService({ session });
+  // Set, not left to the defaults: they are on in Node and Bun but off in a
+  // browser, and snow-ocr's rules were measured with both on.
+  const service = new IndraOcrService({ session, math: true, lm: true });
   await service.initialize();
   return service;
 }
@@ -70,6 +72,16 @@ export async function untilted(canvas: Canvas, skew: number): Promise<Canvas> {
   ctx.translate(out.width / 2, out.height / 2);
   ctx.rotate(r);
   ctx.drawImage(image, -canvas.width / 2, -canvas.height / 2);
+  return out;
+}
+
+/** `canvas` turned upright by Indra's `rotation` (degrees counter-clockwise, a quarter turn: 90 or 270). */
+export function uprightQuarter(canvas: Canvas, rotation: 90 | 270): Canvas {
+  const out = createCanvas(canvas.height, canvas.width);
+  const ctx = out.getContext("2d");
+  ctx.translate(out.width / 2, out.height / 2);
+  ctx.rotate((-rotation * Math.PI) / 180);
+  ctx.drawImage(canvas, -canvas.width / 2, -canvas.height / 2);
   return out;
 }
 

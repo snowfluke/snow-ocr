@@ -6,9 +6,10 @@
 // control grid, and a flat page's grid is a straight lattice. A page is
 // flattened when the bend is above FLATTENING.flatLimitDegrees; landscape
 // pages are left alone, because ArbDR's input is portrait (488 x 712) and a
-// squeezed landscape slide measured as bent. The page reader also leaves a
-// page Indra found turned a quarter to Paddle's orientation classifier:
-// flattening such pages lost 10.8 points.
+// squeezed landscape slide measured as bent. A page Indra found turned a
+// quarter is measured upright: on the 126 portrait DocUNet photos turned a
+// quarter, as phone photos taken sideways, that read 0.8256 against 0.4542.
+// Flattening such pages as given, sideways, had lost 10.8 points.
 //
 // Measured with each set read as given and after ArbDR (bench/RESULTS.md,
 // "ArbDR"): flat pages a median bend of 0.7 degrees, DocUNet photos 3.9.

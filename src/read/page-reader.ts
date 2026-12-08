@@ -4,7 +4,7 @@ import { createCanvas, type Canvas } from "@napi-rs/canvas";
 import type { IndraOcrService, Page as IndraPage } from "ppu-indra-ocr";
 import type { DocumentResult, PaddleOcrService } from "ppu-paddle-ocr";
 import type { ReadMode } from "../device/profile.ts";
-import { indraBlocks, indraPlacedLines, medianLineHeight, MIN_TILT_DEGREES, openIndra, TINY_PRINT_PX, untilted, upscale } from "../engines/indra.ts";
+import { indraBlocks, indraPlacedLines, medianLineHeight, MIN_TILT_DEGREES, openIndra, TINY_PRINT_PX, untilted, uprightQuarter, upscale } from "../engines/indra.ts";
 import { openPaddle, paddleBlocks } from "../engines/paddle.ts";
 import { installIndraAssist, type AssistedPaddle } from "../engines/indra-assist.ts";
 import { FLATTENING } from "./page-curl.ts";
@@ -60,11 +60,15 @@ export async function readPage(e: Engines, input: Canvas, paddleResult?: Documen
   timings.indra = since(t);
 
   // A bent photo is flattened before the rest reads it (page-curl.ts). A page
-  // Indra found turned a quarter is left to Paddle's orientation classifier,
-  // and a PDF page arrives with Paddle's reading already done.
-  if (e.mode === "document" && !paddleResult && indra.rotation === 0) {
+  // Indra found turned a quarter is measured upright, the shape ArbDR reads;
+  // if it is not flattened, it stays as given for Paddle's orientation
+  // classifier. A PDF page arrives with Paddle's reading already done.
+  // (ponytail: a page Indra found upside down is not measured; no test set
+  // has one.)
+  const quarter = indra.rotation === 90 || indra.rotation === 270 ? indra.rotation : null;
+  if (e.mode === "document" && !paddleResult && (indra.rotation === 0 || quarter)) {
     t = performance.now();
-    const flattened = await e.paddle.unwarp(input as never);
+    const flattened = await e.paddle.unwarp((quarter ? uprightQuarter(input, quarter) : input) as never);
     timings.bend = since(t);
     if (flattened.status === "unwarped") {
       t = performance.now();

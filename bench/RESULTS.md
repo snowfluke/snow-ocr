@@ -1273,3 +1273,33 @@ Padded and flattened, the 4 DocUNet landscape photos read 0.758 to 0.791,
 photos at the 2-degree limit. Flattening only when both bends are above 3
 separates these pages, by 0.33 degrees on 4 photos, which is too few to
 trust. Landscape pages stay unflattened (`skipLandscape`).
+
+## 2026-12-08, quarter-turned pages measured upright
+
+A page Indra finds turned a quarter (rotation 90 or 270) is now turned
+upright before ArbDR measures its bend (src/read/page-reader.ts,
+`uprightQuarter`). A page that is not flattened stays as given, so only
+flattened pages change.
+
+All eight sets with the change (NakaNino, pool 5 x 2): 86 originals 0.9608,
+held-out 0.9418, DocUNet 0.8376, synthetic photos 0.7216, perspective
+0.9114, tilted 5 / 15 degrees 0.9475 / 0.9502, turned 90 degrees 0.9536:
+the same as before, to 4 decimals. On the turned-90 pages Indra found the
+quarter turn and the upright bend measured 0.8 to 1.0, so none was
+flattened. Unit tests 56 and integration tests 9 pass on Windows.
+
+Sideways photos: the 126 portrait DocUNet photos turned a quarter clockwise
+(`BENCH=data/docunet-turned.json`, scratch script, references as for
+DocUNet):
+
+| Variant | Word F1 | Pages per minute |
+|---|---|---|
+| Upright measure | 0.8256 | 18.3 |
+| Without (0.2.0) | 0.4542 | 46.1 |
+
+The 4 landscape DocUNet photos are not turned: Indra reads them at rotation
+0, so this does not reach them. Turned a quarter to portrait and flattened,
+they read 0.996, 0.887, 0.963 and 0.937 (as given 0.758, 0.589, 0.169,
+0.053), but turned flat landscape slides measured bends up to 8.44 degrees
+(12 Benchmars and 28 held-out slides) against 2.35 to 7.43 for the photos,
+so no bend limit separates them; landscape pages stay unflattened.

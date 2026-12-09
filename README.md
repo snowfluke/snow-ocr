@@ -2,7 +2,7 @@
 
 [![npm version](https://img.shields.io/npm/v/snow-ocr)](https://www.npmjs.com/package/snow-ocr) [![npm downloads](https://img.shields.io/npm/dw/snow-ocr)](https://www.npmjs.com/package/snow-ocr) [![CI](https://github.com/snowfluke/snow-ocr/actions/workflows/ci.yml/badge.svg)](https://github.com/snowfluke/snow-ocr/actions/workflows/ci.yml) [![Docker image](https://img.shields.io/badge/ghcr.io-snow--ocr-blue?logo=docker)](https://github.com/snowfluke/snow-ocr/pkgs/container/snow-ocr) [![License: Apache-2.0](https://img.shields.io/npm/l/snow-ocr)](./LICENSE)
 
-snow-ocr reads images and PDF files and writes each page as Markdown, with tables as HTML and math as LaTeX. It fuses two OCR engines, [ppu-paddle-ocr](https://github.com/PT-Perkasa-Pilar-Utama/ppu-paddle-ocr) and [ppu-indra-ocr](https://github.com/PT-Perkasa-Pilar-Utama/ppu-indra-ocr), line by line. It runs on the CPU, and on an NVIDIA GPU on Linux x64.
+snow-ocr reads images and PDF files and writes each page as Markdown, with tables as HTML and math as LaTeX. It fuses two OCR engines, [ppu-paddle-ocr](https://github.com/PT-Perkasa-Pilar-Utama/ppu-paddle-ocr) and [ppu-indra-ocr](https://github.com/PT-Perkasa-Pilar-Utama/ppu-indra-ocr), line by line. It runs on the CPU, and on an NVIDIA GPU on Linux x64 and on the NVIDIA GB10 (Linux ARM64).
 
 ![snow-ocr reads a page with a heading, a formula and a table, and writes Markdown](https://raw.githubusercontent.com/snowfluke/snow-ocr/main/assets/snow-ocr-banner.gif)
 
@@ -47,9 +47,12 @@ Text lines (`ocr`, `recognize`): word F1 of each page's lines, against the same 
 | Command line, no runtime | Download `snow-ocr-<platform>` from the [latest release](https://github.com/snowfluke/snow-ocr/releases/latest) |
 | REST server | `docker run -p 8080:8080 ghcr.io/snowfluke/snow-ocr` |
 | REST server with an NVIDIA GPU | `docker run --gpus all -p 8080:8080 ghcr.io/snowfluke/snow-ocr:cuda` |
+| Library on an NVIDIA GB10 (Linux ARM64) | `npm install snow-ocr`, then `npx snow-ocr install-cuda` once |
 
 - The library and the binary download the models into `~/.cache` on the first read. The Docker image contains them.
 - Each worker needs about 2.7 GB of memory (2 GB in quick mode).
+- On Linux x64, the library uses an NVIDIA GPU when the machine has the NVIDIA driver, the CUDA 13 runtime and cuDNN 9. With Bun, also run `bun pm trust onnxruntime-node`.
+- On the GB10, onnxruntime-node installs a build without CUDA. `snow-ocr install-cuda` downloads a build with CUDA that this repository makes (87 MB) and puts it in place of that build. It needs the same driver and libraries. To go back to the CPU build, install onnxruntime-node again. The [benchmark guide](#benchmark-guide) has the other GPU setups.
 
 ## Command line
 
@@ -68,6 +71,8 @@ npx snow-ocr id-card.jpg --lines      # print the text lines only
 | `--no-gpu` | Use only the CPU |
 | `--json` | Print the pages as JSON |
 | `--out <dir>` | Write one file for each input |
+
+`npx snow-ocr install-cuda` (Linux ARM64 with an NVIDIA GB10 only) installs ONNX Runtime with CUDA, so that the next reads use the GPU. The first line of a read names the GPU, or it says `CPU`.
 
 With the release binary, use `./snow-ocr-linux-x64` (or the name for your platform) instead of `npx snow-ocr`.
 

@@ -7,6 +7,8 @@ import type { FromWorker, ToWorker, WorkerConfig } from "../messages.ts";
 const send = (m: FromWorker) => process.send!(m);
 // "die-at-start" in the config argument: exit before ready, as a worker with a broken install would.
 if (process.argv.at(-1)?.includes("die-at-start")) process.exit(1);
+// "hang-at-start": never report ready, as a worker stuck loading its models would.
+if (process.argv.at(-1)?.includes("hang-at-start")) setInterval(() => {}, 1000);
 const config: WorkerConfig = JSON.parse(process.argv.at(-1)!);
 process.on("message", async (m: ToWorker) => {
   if (m.type === "stop") process.exit(0);
@@ -18,4 +20,4 @@ process.on("message", async (m: ToWorker) => {
   send({ type: "page", jobId: m.jobId, page: { ...page, blocks: [] } });
   send({ type: "job-done", jobId: m.jobId });
 });
-send({ type: "ready" });
+if (!process.argv.at(-1)?.includes("hang-at-start")) send({ type: "ready" });

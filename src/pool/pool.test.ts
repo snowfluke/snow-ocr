@@ -44,7 +44,13 @@ describe("WorkerPool", () => {
   test("fails waiting jobs after workers keep dying before they are ready", async () => {
     const dying = { ...config, session: { ...config.session, executionProviders: ["die-at-start"] } };
     const p = new WorkerPool(FAKE, dying, 1, null, () => {});
-    await expect(p.run("pages", "image", bytes("ok"))).rejects.toThrow("exited before they were ready");
+    await expect(p.run("pages", "image", bytes("ok"))).rejects.toThrow("before they were ready");
+  });
+
+  test("stops workers that never report ready, then fails the waiting jobs", async () => {
+    const hanging = { ...config, session: { ...config.session, executionProviders: ["hang-at-start"] } };
+    const p = new WorkerPool(FAKE, hanging, 1, null, () => {}, 300);
+    await expect(p.run("pages", "image", bytes("ok"))).rejects.toThrow("before they were ready");
   });
 
   test("gives the GPU to no more workers than it has slots", async () => {

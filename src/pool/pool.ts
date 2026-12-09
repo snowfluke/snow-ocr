@@ -20,6 +20,13 @@ const PAGE_TIMEOUT_MS = 300_000;
 const MAX_ATTEMPTS = 2;
 /** Workers in a row that may die before they are ready; then the waiting jobs fail instead of respawning forever. */
 const MAX_FAILED_STARTS = 3;
+/**
+ * Longest wait for a new worker to load its models and report ready, before
+ * it is killed and counts as a failed start. A first run downloads the models
+ * (about 250 MB in document mode), so this allows a slow connection; a worker
+ * that never reports ready had held a NakaNino run for 25 minutes.
+ */
+const START_TIMEOUT_MS = 600_000;
 
 /**
  * Set in every worker process the pool starts. A standalone binary is one
@@ -51,6 +58,7 @@ type Worker = {
   job: Job | null;
   idleTimer?: ReturnType<typeof setTimeout>;
   pageTimer?: ReturnType<typeof setTimeout>;
+  startTimer?: ReturnType<typeof setTimeout>;
 };
 
 /** GPU slots of a pool: how many workers may put their fixed-shape models on the GPU at once. */
@@ -72,7 +80,11 @@ export class WorkerPool {
   private readonly gpuSlots: GpuSlots;
   private readonly onNotice: (n: PoolNotice) => void;
 
-  constructor(script: string, config: PoolConfig, maxWorkers: number, gpuSlots: GpuSlots, onNotice: (n: PoolNotice) => void) {
+  private readonly startTimeoutMs: number;
+
+  /** `startTimeoutMs` is START_TIMEOUT_MS except in the pool's own tests. */
+  constructor(script: string, config: PoolConfig, maxWorkers: number, gpuSlots: GpuSlots, onNotice: (n: PoolNotice) => void, startTimeoutMs = START_TIMEOUT_MS) {
+    this.startTimeoutMs = startTimeoutMs;
     this.script = script;
     this.config = config;
     this.maxWorkers = maxWorkers;
@@ -146,6 +158,7 @@ export class WorkerPool {
       stdio: ["ignore", 2, 2, "ipc"],
     });
     const w: Worker = { proc, state: "spawning", gpu, job: null };
+    w.startTimer = setTimeout(() => proc.kill(), this.startTimeoutMs);
     this.workers.add(w);
     proc.on("message", (m: FromWorker) => this.onMessage(w, m));
     proc.on("exit", () => this.onExit(w));
@@ -154,6 +167,7 @@ export class WorkerPool {
   private onMessage(w: Worker, m: FromWorker): void {
     switch (m.type) {
       case "ready":
+        clearTimeout(w.startTimer);
         this.failedStarts = 0;
         w.state = workerTransition(w.state, "ready");
         this.idle(w);
@@ -186,10 +200,11 @@ export class WorkerPool {
   private onExit(w: Worker): void {
     clearTimeout(w.idleTimer);
     clearTimeout(w.pageTimer);
+    clearTimeout(w.startTimer);
     if (w.state === "spawning" && ++this.failedStarts >= MAX_FAILED_STARTS) {
       this.failedStarts = 0;
       for (const job of this.queue.filter((j) => j.state === "queued")) {
-        this.finish(job, "failed", new Error(`${MAX_FAILED_STARTS} worker processes in a row exited before they were ready`));
+        this.finish(job, "failed", new Error(`${MAX_FAILED_STARTS} worker processes in a row exited, or were stopped after ${this.startTimeoutMs / 1000} s, before they were ready`));
       }
     }
     w.state = workerTransition(w.state, w.state === "stopping" ? "stopped" : "crashed");

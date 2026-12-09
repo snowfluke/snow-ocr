@@ -9,7 +9,7 @@
         "@napi-rs/canvas": "^1.2.1",
         "onnxruntime-node": "1.31.1",
         "ppu-indra-ocr": "0.3.1",
-        "ppu-paddle-ocr": "6.10.0",
+        "ppu-paddle-ocr": "6.11.0",
       },
       "devDependencies": {
         "@types/bun": "^1.4.5",
@@ -169,7 +169,7 @@
 
     "ppu-ocv": ["ppu-ocv@4.0.1", "", { "dependencies": { "@napi-rs/canvas": "^1.0.0", "@techstark/opencv-js": "^5.0.0-release.1" }, "peerDependencies": { "@shopify/react-native-skia": ">=1.0.0" }, "optionalPeers": ["@shopify/react-native-skia"] }, "sha512-vULFg0CUALPxs+OYMQZl7GQwAY8cGuWUxeJ2Xvg5nYac2fnEvp1jJp5093MXQj3VFfDBCzpGHQkbyeHLvl+S6g=="],
 
-    "ppu-paddle-ocr": ["ppu-paddle-ocr@6.10.0", "", { "dependencies": { "ppu-ocv": "^4.0.1" }, "peerDependencies": { "@embedpdf/pdfium": "^2.15.1", "@shopify/react-native-skia": ">=1.0.0", "onnxruntime-node": "^1.23.2", "onnxruntime-react-native": "^1.23.2", "onnxruntime-web": "^1.23.2" }, "optionalPeers": ["@embedpdf/pdfium", "@shopify/react-native-skia", "onnxruntime-node", "onnxruntime-react-native", "onnxruntime-web"], "bin": { "ppu-paddle-ocr": "cli/index.js" } }, "sha512-lqrgQYmqvdUn73gDRZhuh8dKLtf6wvRw8W+UQ2fzI32XXBxL/RLBVBHuy3+RHaWgJNFlQDCVz48DFxr39p4dqQ=="],
+    "ppu-paddle-ocr": ["ppu-paddle-ocr@6.11.0", "", { "dependencies": { "ppu-ocv": "^4.0.1" }, "peerDependencies": { "@embedpdf/pdfium": "^2.15.1", "@shopify/react-native-skia": ">=1.0.0", "onnxruntime-node": "^1.23.2", "onnxruntime-react-native": "^1.23.2", "onnxruntime-web": "^1.23.2" }, "optionalPeers": ["@embedpdf/pdfium", "@shopify/react-native-skia", "onnxruntime-node", "onnxruntime-react-native", "onnxruntime-web"], "bin": { "ppu-paddle-ocr": "cli/index.js" } }, "sha512-AxUIzzc/e0BP4ElsZi0lcQ6YJNxft9tWUPn0XId0hARIsLAJ7wX52P3LzcDe5HQTF8BrOrUUv2d1Uzu51bGIoA=="],
 
     "protobufjs": ["protobufjs@7.6.6", "", { "dependencies": { "@protobufjs/aspromise": "^1.1.2", "@protobufjs/base64": "^1.1.2", "@protobufjs/codegen": "^2.0.5", "@protobufjs/eventemitter": "^1.1.1", "@protobufjs/fetch": "^1.1.1", "@protobufjs/float": "^1.0.2", "@protobufjs/path": "^1.1.2", "@protobufjs/pool": "^1.1.0", "@protobufjs/utf8": "^1.1.1", "@types/node": ">=13.7.0", "long": "^5.3.2" } }, "sha512-dYDWdjSl5RNb7SgPxGQcRU+GtvP7s2fpkrY0r432PcOIaZ0/rBcxEZnQN67iJhFuQiVw754JDoPruPCNdGsbjg=="],
 

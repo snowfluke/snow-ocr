@@ -1,7 +1,9 @@
 // Adapter for ppu-paddle-ocr's document pipeline: layout, reading order,
 // lines, tables and formulas. Its blocks become the page's skeleton, which
 // the other engines then check.
-import { MODEL_PRESETS, PaddleOcrService, type DocumentBlock, type DocumentItem, type DocumentResult } from "ppu-paddle-ocr";
+import type { Canvas } from "@napi-rs/canvas";
+import { MODEL_PRESETS, PaddleOcrService, type DocumentBlock, type DocumentItem, type DocumentResult, type PageOrientationResult, type RecognitionResult, type UnwarpResult } from "ppu-paddle-ocr";
+import type { PaddleBox } from "./indra-assist.ts";
 import type { Rect } from "../fusion/geometry.ts";
 import { figureTextIsContent } from "../page/figure-text.ts";
 import type { Block, Line, TextRole } from "../page/types.ts";
@@ -65,21 +67,56 @@ export async function openPaddle(session: EngineSession, gpu: GpuProvider, flatt
 }
 
 /**
- * A Paddle service for ArbDR alone, for text-line reads in quick mode, where
- * the document service is not open. ppu-paddle-ocr also loads its text
- * detector and recognizer here (PP-OCRv6 small), which these reads do not use.
- * (ponytail: an unwarp-only service would skip them; ppu-paddle-ocr has no
- * option for that yet.)
+ * Paddle's single stages that text-line reads use, and that document reads
+ * use for flattening: ArbDR, the page orientation classifier, and the
+ * recognizer reading boxes another detector found (ppu-paddle-ocr 6.11).
  */
-export async function openFlattener(session: EngineSession, gpu: GpuProvider, flattening: Flattening): Promise<PaddleOcrService> {
-  const service = new PaddleOcrService({
-    model: RECOGNIZER,
-    unwarping: { enabled: true, ...flattening },
-    session,
-    ...(gpu ? { sessions: { unwarping: { executionProviders: [gpu] } } } : {}),
-  });
-  await service.initialize();
-  return service;
+export type PaddleStages = {
+  unwarp(page: Canvas): Promise<UnwarpResult>;
+  orient(page: Canvas): Promise<PageOrientationResult>;
+  recognizeBoxes(page: Canvas, boxes: readonly PaddleBox[]): Promise<RecognitionResult[]>;
+  close(): Promise<void>;
+};
+
+/** The stages from a service that is already open, and closed by its owner: the document service. */
+export function stagesOf(paddle: PaddleOcrService): PaddleStages {
+  return {
+    unwarp: (page) => paddle.unwarp(page as never),
+    orient: (page) => paddle.orient(page as never),
+    recognizeBoxes: (page, boxes) => paddle.recognizeBoxes(page as never, boxes),
+    close: async () => {},
+  };
+}
+
+/**
+ * The stages for quick mode, where the document service is not open: a
+ * service with the recognizer, ArbDR and the page orientation classifier,
+ * opened on the first call, because quick document reads use none of them.
+ * (ponytail: the text detector loads too, unused; ppu-paddle-ocr loads
+ * detection and recognition together.)
+ */
+export function lazyStages(session: EngineSession, gpu: GpuProvider, flattening: Flattening): PaddleStages {
+  let opened: Promise<PaddleOcrService> | null = null;
+  const open = () =>
+    (opened ??= (async () => {
+      const service = new PaddleOcrService({
+        model: RECOGNIZER,
+        unwarping: { enabled: true, ...flattening },
+        pageOrientation: { enabled: true },
+        session,
+        ...(gpu ? { sessions: { unwarping: { executionProviders: [gpu] } } } : {}),
+      });
+      await service.initialize();
+      return service;
+    })());
+  return {
+    unwarp: async (page) => (await open()).unwarp(page as never),
+    orient: async (page) => (await open()).orient(page as never),
+    recognizeBoxes: async (page, boxes) => (await open()).recognizeBoxes(page as never, boxes),
+    close: async () => {
+      if (opened) await (await opened).destroy();
+    },
+  };
 }
 
 const rectOf = (b:{ x: number; y: number; width: number; height: number }): Rect => ({ x0: b.x, y0: b.y, x1: b.x + b.width, y1: b.y + b.height });

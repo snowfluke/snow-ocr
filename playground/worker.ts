@@ -61,7 +61,7 @@ function prepare(mode: ReadMode): Promise<Engines> {
       if (mode !== "document") return;
       // Quick mode now reads with document mode's Indra.
       const quick = opened.quick;
-      opened.quick = Promise.resolve({ mode: "quick", indra: e.indra, flattener: e.flattener });
+      opened.quick = Promise.resolve({ mode: "quick", indra: e.indra, stages: e.stages });
       if (quick) await closeEngines(await quick).catch(() => {});
     },
     (error: unknown) => {

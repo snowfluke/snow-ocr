@@ -46,7 +46,7 @@ export type Page = {
   /** The page as Markdown: tables as HTML, math as LaTeX between `$`. */
   markdown: string;
   source: PageSource;
-  /** Degrees counter-clockwise the page was turned to make it upright. */
+  /** Degrees counter-clockwise that turn the page upright: 90 for a page turned a quarter clockwise. */
   rotation: number;
   /**
    * Page size in pixels, which every box refers to: the page as read, after a
@@ -79,7 +79,7 @@ export type TextPage = {
   text: string;
   /** Mean confidence of the lines, 0 when the page has none. */
   confidence: number;
-  /** Degrees counter-clockwise the page was turned to read it. The boxes are on the page as given. */
+  /** Degrees counter-clockwise that turn the page upright: 90 for a page turned a quarter clockwise. The boxes are on the page as given. */
   rotation: number;
   /** Size of the image as given, which every box refers to. */
   width: number;

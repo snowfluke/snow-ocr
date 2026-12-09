@@ -11,7 +11,7 @@ import { loadPdfium, PdfiumDocument, convertPdf, type PdfPage } from "ppu-indra-
 import type { DocumentPage, DocumentPageResult } from "ppu-paddle-ocr";
 import { recognizePdfStream, type DocumentRecognizer } from "ppu-paddle-ocr/pdf";
 import { paddleBlocks } from "../engines/paddle.ts";
-import { indraBlocks } from "../engines/indra.ts";
+import { indraBlocks, uprightTurn } from "../engines/indra.ts";
 import { toMarkdown } from "../page/markdown.ts";
 import type { Page } from "../page/types.ts";
 import { canvasFromPixels, readPage, type Engines } from "./page-reader.ts";
@@ -78,7 +78,7 @@ export async function* indraPdfPages(indra: IndraOcrService, bytes: Uint8Array, 
 
 async function* readPdfQuick(e: Engines, bytes: Uint8Array, pages: readonly number[] | undefined): AsyncGenerator<Page> {
   for await (const { page: p, width, height } of indraPdfPages(e.indra, bytes, pages)) {
-    yield { blocks: indraBlocks(p), markdown: p.markdown ?? p.text, source: p.source === "ocr" ? "indra" : "text-layer", rotation: p.rotation, width, height, timings: p.timings };
+    yield { blocks: indraBlocks(p), markdown: p.markdown ?? p.text, source: p.source === "ocr" ? "indra" : "text-layer", rotation: uprightTurn(p.rotation), width, height, timings: p.timings };
   }
 }
 

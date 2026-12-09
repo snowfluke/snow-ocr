@@ -261,20 +261,21 @@ flowchart TD
 
 ### Text lines
 
-Indra reads the page and finds its turn, its tilt and its lines. A bent photo is flattened by the same rule as in a document read, and Indra reads it again. Each line box then goes back through the flattening and the turn, so it is on the image as given.
+Paddle's page orientation classifier turns a page given sideways upright, and Indra reads it. A bent photo is flattened by the same rule as in a document read, and Indra reads it again. Paddle's recognizer then reads the lines that Indra is not sure of, at Indra's boxes, and Indra's word breaks go into Paddle's reading. Each line box goes back through the flattening and the turn, so it is on the image as given.
 
 ```mermaid
 flowchart TD
   input["Image or PDF page"] --> kind{"Image or PDF page?"}
   kind -- PDF page --> pdf["Indra reads the page: its text layer<br>when that passes the checks, else OCR"]
-  kind -- image --> indra["Indra reads the page:<br>turn, tilt, lines with confidence"]
+  kind -- image --> orient["Paddle's orientation classifier:<br>a page given sideways is turned upright"]
+  orient --> indra["Indra reads the page:<br>tilt, lines with confidence"]
   indra --> bent{"Bent more than 2 degrees, measured upright<br>(a landscape page turned to portrait)?"}
   bent -- yes --> flat["ArbDR flattens the page, Indra reads it again.<br>A landscape page stays flattened only when<br>Indra is much surer of it"]
-  flat --> back["Each box mapped back through<br>the flattening and the turn"]
-  bent -- no --> turnback["Each box mapped back through the turn"]
+  bent -- no --> reread
+  flat --> reread["Paddle reads again the lines Indra read<br>below confidence 0.90, with Indra's word breaks"]
+  reread --> back["Each box mapped back through<br>the flattening and the turns"]
   pdf --> lines["Lines: text, box, confidence"]
   back --> lines
-  turnback --> lines
 ```
 
 ## License

@@ -53,7 +53,7 @@ export function paddleBoxOf([x0, y0, x1, y1]: readonly number[], pageWidth: numb
 export const KEEP_INDRA_MIN_CONFIDENCE = 0.9;
 
 /** A line Indra read with at least one closed `$...$`. */
-const INLINE_MATH = /\$[^$]+\$/;
+export const INLINE_MATH = /\$[^$]+\$/;
 
 /**
  * Paddle's detection box and Indra's own line box are the same line when they

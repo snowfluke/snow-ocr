@@ -1386,3 +1386,38 @@ DocUNet gains the predicted 0.0170 (2.2147 F1 points over 130 photos). The
 12 landscape slides of the 86 now get an ArbDR measure and some an extra
 Indra read; that work is about 14 s over 5 workers, about 2.5% of the run,
 so most of the 43.2 -> 38.9 is likely the fan setting (not measured apart).
+
+## 2026-12-09, text lines with ppu-paddle-ocr 6.11
+
+`bun bench/run-lines.ts [kind]` (NakaNino, pool in quick mode, CPU): each
+page read by `recognize()`, its lines joined one per row, word F1 against
+the reference. All variants include the landscape rule.
+
+| Variant | 86 originals | 130 DocUNet | Turned 90 | Synthetic photos |
+|---|---|---|---|---|
+| Indra alone | 0.8819 | 0.7849 | 0.8510 | 0.7219 |
+| + `orient()` | 0.8819 | 0.7849 | 0.8616 | 0.7219 |
+| Paddle reads every unsure line (< 0.90), no orient | 0.8877 | 0.7939 | 0.8510 | 0.7045 |
+| Paddle kept where surer than Indra, no orient | 0.8748 | 0.7954 | 0.8510 | 0.7214 |
+| + `orient()` | 0.8748 | 0.7954 | 0.8697 | 0.7214 |
+| D: every unsure line, Indra's word breaks, `orient()` | **0.8891** | 0.7931 | **0.8768** | 0.7046 |
+| E: surer only, Indra's word breaks, `orient()` | 0.8762 | 0.7947 | 0.8696 | 0.7215 |
+
+Paddle's confidence does not compare with Indra's: keeping Paddle's
+reading only where it is surer read the originals worse than Indra alone.
+On the synthetic photos, D read 22 pages worse and 8 better; the worst are
+blurry magazine pages, where the re-read also took 6 to 21 s. Gates tried
+and dropped: the page's mean confidence rising after the re-read (photos
+0.7189 to 0.7214), and Indra's mean page confidence (no threshold keeps the
+gains: at 0.80 the originals +0.0011 and the photos -0.0049 against
+`orient()` alone). D shipped (decision 2026-12-09). Speed, pages per minute:
+originals 112 -> 103, synthetic photos 122 -> 76.
+
+Paddle's `orient()` and Indra's `rotation` count in opposite directions (a
+page turned a quarter clockwise: Paddle 90, Indra 270). snow-ocr now reports
+every page's rotation as Paddle counts, the counter-clockwise turn that makes
+the page upright; before, pages Indra read reported Indra's count.
+
+One run of the `orient()` variant hung for 25 minutes with one worker that
+never reported ready, and did not happen again. The pool now stops a worker
+that is not ready within 10 minutes (b819e53).

@@ -14,7 +14,8 @@ import { IndraOcrService } from "ppu-indra-ocr";
 import { MODEL_PRESETS, PaddleOcrService } from "ppu-paddle-ocr";
 import { installIndraAssist } from "../src/engines/indra-assist.ts";
 import { FLATTENING } from "../src/read/page-curl.ts";
-import { documentFlattener, quickFlattener, readPage, type Engines } from "../src/read/page-reader.ts";
+import { readPage, type Engines } from "../src/read/page-reader.ts";
+import { lazyStages, stagesOf } from "../src/engines/paddle.ts";
 import { scorePage } from "./benchmars-score.ts";
 import { distortedPath, KINDS } from "./distort.ts";
 import { loadBench, pageImage } from "./load-cache.ts";
@@ -29,7 +30,7 @@ const indra = new IndraOcrService({ session });
 await indra.initialize();
 
 let engines: Engines;
-if (variant === "quick") engines = { mode: "quick", indra, flattener: quickFlattener(session, null) };
+if (variant === "quick") engines = { mode: "quick", indra, stages: lazyStages(session, null, FLATTENING) };
 else {
   const v4 = variant.startsWith("v4");
   // LAYOUT=<path> swaps in another layout model file (for the int8 tests).
@@ -43,7 +44,7 @@ else {
     session,
   });
   await paddle.initialize();
-  engines = { mode: "document", indra, paddle, assisted: installIndraAssist(paddle, indra), flattener: documentFlattener(paddle) };
+  engines = { mode: "document", indra, paddle, assisted: installIndraAssist(paddle, indra), stages: stagesOf(paddle) };
 }
 
 const { items } = await loadBench();

@@ -91,6 +91,14 @@ export function uprightQuarter(canvas: Canvas, rotation: 90 | 270): Canvas {
 }
 
 /**
+ * Indra's `rotation` as snow-ocr reports a page's rotation: degrees
+ * counter-clockwise that turn the page upright, as ppu-paddle-ocr counts. Indra
+ * counts the other way (how far the page is already turned counter-clockwise),
+ * so a page turned a quarter clockwise is 270 in Indra and 90 here.
+ */
+export const uprightTurn = (indraRotation: number): number => (360 - indraRotation) % 360;
+
+/**
  * `box` on the upright page Indra read mapped back to the page as given,
  * `width` x `height`. Indra's `rotation` is how far the page as given is
  * turned counter-clockwise from upright, so the box is turned that way too.

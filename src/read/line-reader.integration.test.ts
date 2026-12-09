@@ -54,8 +54,8 @@ test("puts the boxes of a page given sideways on the sideways image", async () =
   ctx.rotate(Math.PI / 2);
   ctx.drawImage(img, 0, 0);
   const page = await linesOf(new Uint8Array(turned.toBuffer("image/png")));
-  // Indra reports how far the page is turned counter-clockwise: a quarter clockwise is 270.
-  expect(page.rotation).toBe(270);
+  // snow-ocr reports the counter-clockwise turn that makes the page upright: a quarter clockwise is 90.
+  expect(page.rotation).toBe(90);
   expect([page.width, page.height]).toEqual([img.height, img.width]);
   const u = headingBox(upright);
   const expected = { x0: img.height - u.y1, y0: u.x0, x1: img.height - u.y0, y1: u.x1 };

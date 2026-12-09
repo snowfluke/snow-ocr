@@ -27,9 +27,9 @@
 // "landscape photos").
 import type { Canvas } from "@napi-rs/canvas";
 import type { IndraOcrService, Page as IndraPage } from "ppu-indra-ocr";
-import type { UnwarpMapping, UnwarpResult } from "ppu-paddle-ocr";
+import type { UnwarpMapping } from "ppu-paddle-ocr";
 import { boxOnInput, uprightQuarter } from "../engines/indra.ts";
-import type { Flattening } from "../engines/paddle.ts";
+import type { Flattening, PaddleStages } from "../engines/paddle.ts";
 import type { Rect } from "../fusion/geometry.ts";
 
 /**
@@ -47,12 +47,6 @@ export const FLATTENING: Flattening = { method: "arbdr", flatLimitDegrees: 2, sk
  * set: the next real landscape photos should check the limit.
  */
 export const LANDSCAPE_UNSURE_LEFT = 0.3;
-
-/** ppu-paddle-ocr's unwarping stage with FLATTENING, open for as long as the engines are. */
-export type Flattener = {
-  unwarp(page: Canvas): Promise<UnwarpResult>;
-  close(): Promise<void>;
-};
 
 /** A page ArbDR flattened, as snow-ocr reads it. */
 export type Flattened = {
@@ -75,7 +69,7 @@ const toSource = (mapping: UnwarpMapping, b: Rect): Rect => rectOf(mapping.boxTo
  * landscape page Indra does not read better flattened. `first` is Indra's
  * reading of `input`.
  */
-export async function flattenIfBent(flattener: Flattener, indra: IndraOcrService, input: Canvas, first: IndraPage): Promise<Flattened | null> {
+export async function flattenIfBent(flattener: Pick<PaddleStages, "unwarp">, indra: IndraOcrService, input: Canvas, first: IndraPage): Promise<Flattened | null> {
   const { width, height } = input;
   const read = async (canvas: Canvas, toGiven: (b: Rect) => Rect): Promise<Flattened> => ({ canvas, page: await indra.convert(canvas as never), toGiven });
 

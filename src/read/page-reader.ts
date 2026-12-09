@@ -4,10 +4,10 @@ import { createCanvas, type Canvas } from "@napi-rs/canvas";
 import type { IndraOcrService, Page as IndraPage } from "ppu-indra-ocr";
 import type { DocumentResult, PaddleOcrService } from "ppu-paddle-ocr";
 import type { ReadMode } from "../device/profile.ts";
-import { indraBlocks, indraPlacedLines, medianLineHeight, MIN_TILT_DEGREES, openIndra, TINY_PRINT_PX, untilted, upscale } from "../engines/indra.ts";
-import { openFlattener, openPaddle, paddleBlocks } from "../engines/paddle.ts";
+import { uprightTurn, indraBlocks, indraPlacedLines, medianLineHeight, MIN_TILT_DEGREES, openIndra, TINY_PRINT_PX, untilted, upscale } from "../engines/indra.ts";
+import { lazyStages, openPaddle, paddleBlocks, stagesOf, type PaddleStages } from "../engines/paddle.ts";
 import { installIndraAssist, type AssistedPaddle } from "../engines/indra-assist.ts";
-import { FLATTENING, flattenIfBent, type Flattener } from "./page-curl.ts";
+import { FLATTENING, flattenIfBent } from "./page-curl.ts";
 import { indraIsEnough } from "./page-route.ts";
 import type { EngineSession, GpuProvider } from "../engines/session.ts";
 import { fusePage } from "../fusion/fuse-page.ts";
@@ -15,36 +15,20 @@ import { tidyIndraMarkdown, toMarkdown } from "../page/markdown.ts";
 import type { Page } from "../page/types.ts";
 
 export type Engines =
-  | { mode: "quick"; indra: IndraOcrService; flattener: Flattener }
-  | { mode: "document"; indra: IndraOcrService; paddle: PaddleOcrService; assisted: AssistedPaddle; flattener: Flattener };
-
-/** ArbDR through the document service, which also owns it and closes it. */
-export function documentFlattener(paddle: PaddleOcrService): Flattener {
-  return { unwarp: (page) => paddle.unwarp(page as never), close: async () => {} };
-}
-
-/** ArbDR opened on the first page that needs it: quick mode reads documents without it, and only text-line reads use it. */
-export function quickFlattener(session: EngineSession, gpu: GpuProvider): Flattener {
-  let opened: Promise<PaddleOcrService> | null = null;
-  return {
-    unwarp: async (page) => (await (opened ??= openFlattener(session, gpu, FLATTENING))).unwarp(page as never),
-    close: async () => {
-      if (opened) await (await opened).destroy();
-    },
-  };
-}
+  | { mode: "quick"; indra: IndraOcrService; stages: PaddleStages }
+  | { mode: "document"; indra: IndraOcrService; paddle: PaddleOcrService; assisted: AssistedPaddle; stages: PaddleStages };
 
 /** Opens the engines on the CPU; with `gpu`, the fixed-shape models (Paddle's layout, ArbDR) go to the GPU. */
 export async function openEngines(mode: ReadMode, session: EngineSession, gpu: GpuProvider): Promise<Engines> {
   const indra = await openIndra(session);
-  if (mode === "quick") return { mode, indra, flattener: quickFlattener(session, gpu) };
+  if (mode === "quick") return { mode, indra, stages: lazyStages(session, gpu, FLATTENING) };
   const paddle = await openPaddle(session, gpu, FLATTENING);
-  return { mode, indra, paddle, assisted: installIndraAssist(paddle, indra), flattener: documentFlattener(paddle) };
+  return { mode, indra, paddle, assisted: installIndraAssist(paddle, indra), stages: stagesOf(paddle) };
 }
 
 export async function closeEngines(e: Engines): Promise<void> {
   await e.indra.destroy();
-  await e.flattener.close();
+  await e.stages.close();
   if (e.mode === "document") await e.paddle.destroy();
 }
 
@@ -59,7 +43,7 @@ export function canvasFromPixels(data: Uint8ClampedArray, width: number, height:
 }
 
 function indraPage(page: IndraPage, source: "indra" | "indra-upscaled", scale: number, tilt: number, width: number, height: number, timings: Record<string, number>): Page {
-  return { blocks: indraBlocks(page, scale), markdown: tidyIndraMarkdown(page.markdown ?? page.text), source, rotation: page.rotation + tilt, width, height, timings };
+  return { blocks: indraBlocks(page, scale), markdown: tidyIndraMarkdown(page.markdown ?? page.text), source, rotation: uprightTurn(page.rotation) + tilt, width, height, timings };
 }
 
 const since = (t: number) => Math.round(performance.now() - t);
@@ -81,7 +65,7 @@ export async function readPage(e: Engines, input: Canvas, paddleResult?: Documen
   // orientation classifier. A PDF page arrives with Paddle's reading already done.
   if (e.mode === "document" && !paddleResult) {
     t = performance.now();
-    const flat = await flattenIfBent(e.flattener, e.indra, input, indra);
+    const flat = await flattenIfBent(e.stages, e.indra, input, indra);
     if (flat) {
       input = flat.canvas;
       indra = flat.page;

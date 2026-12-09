@@ -1,0 +1,133 @@
+# Builds ONNX Runtime with CUDA for Linux ARM64 (NVIDIA GB10 / DGX Spark),
+# which Microsoft does not publish: onnxruntime-node's ARM64 binding is
+# compiled without CUDA, and no ARM64 CUDA provider library exists (the
+# 1.31.1 release has CUDA builds for Linux x64 only). The output replaces
+# onnxruntime-node's bin/napi-v6/linux/arm64 folder: the binding, ONNX
+# Runtime's library and the CUDA provider libraries, as one tarball with its
+# SHA-256.
+#
+# The runner has no GPU, so this job checks that the build loads, lists the
+# CUDA backend and reads a model on the CPU. Reading on the GPU must be
+# checked on a GB10.
+#
+# Run it by hand (workflow_dispatch). The machine that uses the build needs
+# an NVIDIA driver for CUDA 13 (580 or later), the CUDA 13 runtime and cuDNN 9.
+name: ONNX Runtime CUDA for Linux ARM64
+
+on:
+  workflow_dispatch:
+    inputs:
+      cuda_archs:
+        description: CUDA architectures (CMAKE_CUDA_ARCHITECTURES). 121 is the GB10.
+        default: "121"
+
+permissions:
+  contents: read
+
+env:
+  # The ONNX Runtime that onnxruntime-node 1.31.1 loads. The binding and the
+  # library must come from the same tag.
+  ORT_VERSION: 1.31.1
+  CUDA_VERSION: "13.0"
+  CUDA_PACKAGE: cuda-toolkit-13-0
+  CUDNN_PACKAGE: libcudnn9-dev-cuda-13
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 360
+    steps:
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
+          df -h /
+
+      - name: Install the CUDA toolkit and cuDNN (ARM64, "sbsa")
+        run: |
+          wget -q https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/sbsa/cuda-keyring_1.1-1_all.deb
+          sudo dpkg -i cuda-keyring_1.1-1_all.deb
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends "$CUDA_PACKAGE" "$CUDNN_PACKAGE"
+          /usr/local/cuda-$CUDA_VERSION/bin/nvcc --version
+          df -h /
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+        with:
+          node-version: 22
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: microsoft/onnxruntime
+          ref: v${{ env.ORT_VERSION }}
+          submodules: recursive
+          path: onnxruntime
+
+      # Flash and memory-efficient attention are left out: they are kernels for
+      # language models, which snow-ocr does not run, and they take most of the
+      # CUDA build time. One CUDA architecture and one nvcc thread per job keep
+      # the 4-core, 16 GB runner within its memory.
+      - name: Build ONNX Runtime and its Node.js binding with CUDA
+        working-directory: onnxruntime
+        run: |
+          python3 tools/ci_build/build.py \
+            --build_dir build/Linux --config Release --update --build \
+            --parallel 3 --nvcc_threads 1 \
+            --build_shared_lib --build_nodejs --skip_tests --skip_submodule_sync \
+            --compile_no_warning_as_error \
+            --use_cuda --cuda_version "$CUDA_VERSION" \
+            --cuda_home "/usr/local/cuda-$CUDA_VERSION" --cudnn_home /usr \
+            --cmake_extra_defines \
+              "CMAKE_CUDA_ARCHITECTURES=${{ inputs.cuda_archs }}" \
+              onnxruntime_USE_FLASH_ATTENTION=OFF \
+              onnxruntime_USE_MEMORY_EFFICIENT_ATTENTION=OFF \
+              onnxruntime_BUILD_UNIT_TESTS=OFF
+          df -h /
+
+      - name: Collect onnxruntime-node's linux/arm64 folder
+        working-directory: onnxruntime
+        run: |
+          out="$GITHUB_WORKSPACE/out/linux-arm64"
+          mkdir -p "$out"
+          ls -la js/node/bin/napi-v6/linux/arm64/
+          cp -a js/node/bin/napi-v6/linux/arm64/. "$out/"
+          for f in libonnxruntime_providers_cuda.so libonnxruntime_providers_shared.so; do
+            [ -f "$out/$f" ] || cp "build/Linux/Release/$f" "$out/"
+          done
+          ls -la "$out"
+
+      - name: Check the binding loads, lists CUDA and reads a model on the CPU
+        working-directory: onnxruntime/js/node
+        run: |
+          cp -a "$GITHUB_WORKSPACE/out/linux-arm64/." bin/napi-v6/linux/arm64/
+          node -e '
+            const ort = require("./");
+            const names = ort.listSupportedBackends().map((b) => b.name);
+            console.log("backends:", names.join(", "));
+            if (!names.includes("cuda")) throw new Error("the binding does not list the CUDA backend");
+          '
+          model="$GITHUB_WORKSPACE/onnxruntime/onnxruntime/test/testdata/mul_1.onnx"
+          node -e '
+            const ort = require("./");
+            (async () => {
+              const s = await ort.InferenceSession.create(process.argv[1], { executionProviders: ["cpu"] });
+              const x = new ort.Tensor("float32", Float32Array.from([1, 2, 3, 4, 5, 6]), [3, 2]);
+              const out = await s.run({ [s.inputNames[0]]: x });
+              console.log("cpu run:", Array.from(out[s.outputNames[0]].data));
+            })().catch((e) => { console.error(e); process.exit(1); });
+          ' "$model"
+
+      - name: Pack
+        run: |
+          name="onnxruntime-node-$ORT_VERSION-linux-arm64-cuda13"
+          tar -czf "$name.tar.gz" -C out linux-arm64
+          sha256sum "$name.tar.gz" | tee "$name.tar.gz.sha256"
+          ls -la "$name.tar.gz"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: onnxruntime-node-linux-arm64-cuda13
+          path: |
+            onnxruntime-node-*-linux-arm64-cuda13.tar.gz
+            onnxruntime-node-*-linux-arm64-cuda13.tar.gz.sha256
+          retention-days: 30

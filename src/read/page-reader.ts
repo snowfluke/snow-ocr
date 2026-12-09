@@ -81,14 +81,12 @@ export async function readPage(e: Engines, input: Canvas, paddleResult?: Documen
   // orientation classifier. A PDF page arrives with Paddle's reading already done.
   if (e.mode === "document" && !paddleResult) {
     t = performance.now();
-    const flat = await flattenIfBent(e.flattener, input, indra.rotation);
-    timings.bend = since(t);
+    const flat = await flattenIfBent(e.flattener, e.indra, input, indra);
     if (flat) {
-      t = performance.now();
       input = flat.canvas;
-      indra = await e.indra.convert(input as never);
+      indra = flat.page;
       timings.flatten = since(t);
-    }
+    } else timings.bend = since(t);
   }
 
   // A tilted page is straightened with Indra's measurement before anything

@@ -16,31 +16,11 @@ import type { Page as IndraPage } from "ppu-indra-ocr";
 import type { Rect } from "../fusion/geometry.ts";
 import type { TextLine, TextPage } from "../page/types.ts";
 import type { FileKind } from "../pool/messages.ts";
+import { boxOnInput } from "../engines/indra.ts";
 import { decodeImage } from "./file-reader.ts";
 import { flattenIfBent } from "./page-curl.ts";
 import type { Engines } from "./page-reader.ts";
 import { indraPdfPages } from "./pdf-reader.ts";
-
-/**
- * `box` on the upright page Indra read mapped back to the page as given,
- * `width` x `height`. Indra's `rotation` is how far the page as given is
- * turned counter-clockwise from upright, so the box is turned that way too.
- * The inverse of uprightQuarter (engines/indra.ts).
- */
-export function boxOnInput(box: Rect, rotation: number, width: number, height: number): Rect {
-  switch (rotation) {
-    case 0:
-      return box;
-    case 90:
-      return { x0: box.y0, y0: height - box.x1, x1: box.y1, y1: height - box.x0 };
-    case 180:
-      return { x0: width - box.x1, y0: height - box.y1, x1: width - box.x0, y1: height - box.y0 };
-    case 270:
-      return { x0: width - box.y1, y0: box.x0, x1: width - box.y0, y1: box.x1 };
-    default:
-      throw new RangeError(`Indra turned a page ${rotation} degrees; only quarter turns are known`);
-  }
-}
 
 const MS_SUFFIX = /_ms$/;
 
@@ -76,23 +56,14 @@ const turnedBack = (page: IndraPage, width: number, height: number) => (box: Rec
 async function readLinesImage(e: Engines, input: Canvas): Promise<TextPage> {
   const first = await e.indra.convert(input as never);
   const { width, height } = input;
-  let t = performance.now();
-  const flat = await flattenIfBent(e.flattener, input, first.rotation);
-  const bend = Math.round(performance.now() - t);
-  if (!flat) return textPageOf(first, width, height, first.rotation, turnedBack(first, width, height), { ...timingsOf(first), bend, total: timingsOf(first).total + bend });
-
-  t = performance.now();
-  const page = await e.indra.convert(flat.canvas as never);
-  const onFlat = turnedBack(page, flat.canvas.width, flat.canvas.height);
-  // Flattened page -> the page ArbDR was given (upright) -> the image as given.
-  const toGiven = (box: Rect): Rect => {
-    const b = onFlat(box);
-    const s = flat.mapping.boxToSource({ x: b.x0, y: b.y0, width: b.x1 - b.x0, height: b.y1 - b.y0 });
-    return boxOnInput({ x0: s.x, y0: s.y, x1: s.x + s.width, y1: s.y + s.height }, flat.quarter ?? 0, width, height);
-  };
-  const flatten = Math.round(performance.now() - t);
+  const t = performance.now();
+  const flat = await flattenIfBent(e.flattener, e.indra, input, first);
+  const ms = Math.round(performance.now() - t);
   const read = timingsOf(first).total;
-  return textPageOf(page, width, height, first.rotation, toGiven, { read, bend, flatten, total: read + bend + flatten });
+  if (!flat) return textPageOf(first, width, height, first.rotation, turnedBack(first, width, height), { ...timingsOf(first), bend: ms, total: read + ms });
+  // Indra's frame -> the flattened page -> the image as given.
+  const onFlat = turnedBack(flat.page, flat.canvas.width, flat.canvas.height);
+  return textPageOf(flat.page, width, height, first.rotation, (b) => flat.toGiven(onFlat(b)), { read, flatten: ms, total: read + ms });
 }
 
 /** The file's pages as text lines: one for an image, one per PDF page (or per page of `pdfPages`, numbers from 1). */

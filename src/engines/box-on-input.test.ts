@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { createCanvas, type Canvas } from "@napi-rs/canvas";
-import { uprightQuarter } from "../engines/indra.ts";
-import { boxOnInput } from "./line-reader.ts";
+import { boxOnInput, uprightQuarter } from "./indra.ts";
 
 /** A white 6 x 4 page with a black 2 x 1 mark at (1, 2). */
 const MARK = { x0: 1, y0: 2, x1: 3, y1: 3 };

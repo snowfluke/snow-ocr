@@ -27,7 +27,7 @@ Other page sets, which no rule was tuned on:
 | Set | snow-ocr | Without fusion or flattening |
 |---|---|---|
 | 175 other English OmniDocBench pages | 0.9418 | Paddle 0.8888, Indra 0.8634 |
-| 130 DocUNet document photos (cropped to the page), against snow-ocr's reading of the flat scans | 0.8376 | 0.5395 without flattening |
+| 130 DocUNet document photos (cropped to the page), against snow-ocr's reading of the flat scans | 0.8547 | 0.5395 without flattening |
 | The same photos taken sideways (126 portrait photos turned a quarter) | 0.8358 | 0.4542 without flattening |
 
 ## Install
@@ -212,8 +212,8 @@ flowchart TD
   small -- no --> mode{"Mode"}
   mode -- quick --> quick["Indra reads the page"]
   mode -- document --> indra["Indra reads the whole page:<br>turn, tilt, lines with confidence, inline math"]
-  indra --> bent{"Portrait page (upright or turned a quarter)<br>bent more than 2 degrees?"}
-  bent -- yes --> flat["ArbDR flattens the page,<br>Indra reads it again"]
+  indra --> bent{"Bent more than 2 degrees, measured upright<br>(a landscape page turned to portrait)?"}
+  bent -- yes --> flat["ArbDR flattens the page, Indra reads it again.<br>A landscape page stays flattened only when<br>Indra is much surer of it"]
   bent -- no --> tilt{"Tilted 1 degree or more?"}
   flat --> tilt
   tilt -- yes --> turn["Page turned back,<br>Indra reads it again"]
@@ -237,18 +237,14 @@ flowchart TD
   input["Image or PDF page"] --> kind{"Image or PDF page?"}
   kind -- PDF page --> pdf["Indra reads the page: its text layer<br>when that passes the checks, else OCR"]
   kind -- image --> indra["Indra reads the page:<br>turn, tilt, lines with confidence"]
-  indra --> bent{"Portrait page (upright or turned a quarter)<br>bent more than 2 degrees?"}
-  bent -- yes --> flat["ArbDR flattens the page,<br>Indra reads it again"]
+  indra --> bent{"Bent more than 2 degrees, measured upright<br>(a landscape page turned to portrait)?"}
+  bent -- yes --> flat["ArbDR flattens the page, Indra reads it again.<br>A landscape page stays flattened only when<br>Indra is much surer of it"]
   flat --> back["Each box mapped back through<br>the flattening and the turn"]
   bent -- no --> turnback["Each box mapped back through the turn"]
   pdf --> lines["Lines: text, box, confidence"]
   back --> lines
   turnback --> lines
 ```
-
-## Limits
-
-- A landscape photo is not flattened, because ArbDR's input is portrait and landscape slides measured as bent.
 
 ## License
 

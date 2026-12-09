@@ -90,6 +90,27 @@ export function uprightQuarter(canvas: Canvas, rotation: 90 | 270): Canvas {
   return out;
 }
 
+/**
+ * `box` on the upright page Indra read mapped back to the page as given,
+ * `width` x `height`. Indra's `rotation` is how far the page as given is
+ * turned counter-clockwise from upright, so the box is turned that way too.
+ * The inverse of uprightQuarter.
+ */
+export function boxOnInput(box: Rect, rotation: number, width: number, height: number): Rect {
+  switch (rotation) {
+    case 0:
+      return box;
+    case 90:
+      return { x0: box.y0, y0: height - box.x1, x1: box.y1, y1: height - box.x0 };
+    case 180:
+      return { x0: width - box.x1, y0: height - box.y1, x1: width - box.x0, y1: height - box.y0 };
+    case 270:
+      return { x0: width - box.y1, y0: box.x0, x1: width - box.y0, y1: box.x1 };
+    default:
+      throw new RangeError(`Indra turned a page ${rotation} degrees; only quarter turns are known`);
+  }
+}
+
 const rectOf = (b: readonly number[], scale: number): Rect => ({ x0: b[0] / scale, y0: b[1] / scale, x1: b[2] / scale, y1: b[3] / scale });
 
 /**

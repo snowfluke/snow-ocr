@@ -1334,3 +1334,55 @@ The sideways photos read 1.0 point better and nearly twice as fast: the
 flattened page is now upright, so Indra reads it once at rotation 0 and its
 lines go into the fusion. The shared bend rule (`flattenIfBent`, 9d9de89)
 leaves the other sets as they were.
+
+## 2026-12-09, landscape photos
+
+ArbDR's input is portrait, so landscape pages were never flattened. The four
+landscape DocUNet photos are landscape documents (a folded letter, a
+postcard), not portrait pages taken sideways, so cropping to the page would
+not make them portrait.
+
+Each landscape page of every set turned a quarter to portrait and flattened
+with no bend limit (scratch script): neither the bend nor the share of the
+photo the page outline covers separates photos from flat slides.
+
+| Landscape pages | ArbDR bend | Page outline coverage |
+|---|---|---|
+| 4 DocUNet photos | 2.35 to 7.43 | 0.76 to 0.85 |
+| 28 held-out flat slides | 0.82 to 5.30 | 0.26 to 0.95 |
+| Tilted 15 degrees (flat slides) | 1.32 to 9.41 | 0.33 to 0.73 |
+
+The flat DocUNet scan measured coverage 0.79, so ArbDR's outline does not
+follow the frame.
+
+What separates them is how Indra reads the result. Each landscape page with
+bend above 2 was read as given and flattened (turned back to landscape),
+through the real page reader. With unsure share = 1 - Indra's mean line
+confidence, the share left after flattening:
+
+| Pages | Unsure share left | Word F1, as given -> flattened |
+|---|---|---|
+| DocUNet 10_1, 10_2, 9_2, 9_1 | 0.03, 0.19, 0.19, 0.23 | 0.169 -> 0.963, 0.053 -> 0.937, 0.589 -> 0.887, 0.758 -> 0.996 |
+| Flat pages that read worse flattened (19) | 0.53 or more | e.g. 1.000 -> 0.911, 0.842 -> 0.750 |
+| Flat pages at 0.3 or less (2) | 0.18, 0.27 | 1.000 -> 1.000, 0.978 -> 0.983 |
+
+Rule (src/read/page-curl.ts): a landscape page is turned a quarter, measured
+and flattened by ArbDR, turned back, and kept when Indra's unsure share is
+at most 0.3 of the page's as given. Only four real photos back the limit.
+
+NakaNino, `GPU=0 bun bench/run-sdk.ts document` (5 x 2) and
+`bun bench/run-distorted.ts <kind> base`, fan on its quiet setting:
+
+| Set | Before | With the rule |
+|---|---|---|
+| 130 DocUNet photos | 0.8376, 37.9 pages/min | 0.8547, 34.7 pages/min |
+| 175 held-out | 0.9418 | 0.9418, 41.4 pages/min |
+| 86 Benchmars originals | 0.9608, 43.2 pages/min | 0.9608, 38.9 pages/min |
+| Perspective | 0.9114 | 0.9108 |
+| Tilted 5 / 15 degrees | 0.9475 / 0.9502 | 0.9474 / 0.9504 |
+| Synthetic photos | 0.7216 | 0.7212 |
+
+DocUNet gains the predicted 0.0170 (2.2147 F1 points over 130 photos). The
+12 landscape slides of the 86 now get an ArbDR measure and some an extra
+Indra read; that work is about 14 s over 5 workers, about 2.5% of the run,
+so most of the 43.2 -> 38.9 is likely the fan setting (not measured apart).

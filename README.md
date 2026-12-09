@@ -200,7 +200,9 @@ const files = ["page-001.png", "page-002.png"]; // the benchmark's page files
 
 // Pages per minute: the pool reads all files in parallel.
 const ocr = SnowOcr.create();
-// Not timed: one read for each worker starts the workers and loads their models.
+// Not timed. The first read downloads the models into ~/.cache (once for each machine) and loads them.
+await ocr.recognizeDocument(files[0]);
+// Not timed. One read for each worker starts the other workers, which load the downloaded models.
 await Promise.all(Array.from({ length: ocr.device.maxWorkers }, () => ocr.recognizeDocument(files[0])));
 const start = performance.now();
 const pages = await Promise.all(files.map((file) => ocr.recognizeDocument(file)));
@@ -211,7 +213,7 @@ await ocr.close();
 // Time for one page: one process, one page at a time.
 const reader = new SnowOcrService();
 await reader.initialize();
-await reader.recognizeDocument(files[0]); // not timed: the first read loads the models
+await reader.recognizeDocument(files[0]); // not timed: the first read loads the models (and downloads them if no read did)
 for (const file of files) {
   const t = performance.now();
   const [page] = await reader.recognizeDocument(file);
@@ -222,7 +224,7 @@ await reader.destroy();
 
 Save the code as `bench.mjs` and run it with Bun (`bun bench.mjs`) or Node.js 22 or later (`node bench.mjs`). We measured every figure in this README with Bun. Node.js 25 gave the same scores on 10 of the original pages: 8 pages had the same Markdown, and 2 had differences only in LaTeX. We did not measure the speed with Node.js.
 
-- Read one page first and do not time it. The first read downloads and loads the models.
+- Read one page first and do not time it, as the code does. The first read on a machine downloads the models (about 250 MB in document mode) into `~/.cache`, and each new worker loads them.
 - In a container with CPU or memory limits, set the workers yourself (`workers`, or `SNOW_OCR_WORKERS` for the Docker image). The pool counts the cores and memory of the host.
 - On one page at a time with 4 threads, the slowest page of the 86 took 7.15 times the median time.
 

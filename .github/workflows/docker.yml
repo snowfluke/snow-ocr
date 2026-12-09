@@ -23,6 +23,8 @@ env:
 jobs:
   build:
     name: Build and test (${{ matrix.platform }})
+    # Only snow-ocr's own releases (tags v*), not the ONNX Runtime build release.
+    if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'v')
     strategy:
       fail-fast: false
       matrix:
@@ -117,6 +119,8 @@ jobs:
 
   cuda:
     name: Build and test the CUDA image (linux/amd64)
+    # Only snow-ocr's own releases (tags v*), not the ONNX Runtime build release.
+    if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'v')
     runs-on: ubuntu-latest
     permissions:
       contents: read

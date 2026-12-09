@@ -176,7 +176,8 @@ This guide is for [Benchmars](https://benchmars.devoutsys.com/) and other benchm
 | Machine | What snow-ocr does |
 |---|---|
 | Linux x64 with an NVIDIA GPU: npm package, release binary, or the `:cuda` image with `--gpus all` | Paddle's layout model and ArbDR on the GPU, for as many workers as the GPU memory permits (1.6 GB each). All other models on the CPU |
-| Linux ARM64 (for example NVIDIA GB10), macOS, Windows, the CPU image | CPU only |
+| Linux ARM64 with an NVIDIA GPU (for example NVIDIA GB10): npm package, after `snow-ocr install-cuda` | The same as Linux x64 |
+| Linux ARM64 release binary and image, macOS, Windows, the CPU image | CPU only |
 
 On every machine, the pool starts workers when files wait, and stops a worker after 30 seconds without work:
 
@@ -190,7 +191,8 @@ To get the GPU:
 | Install | You need |
 |---|---|
 | npm package | An NVIDIA driver, the CUDA 13 runtime and cuDNN 9. With Bun, also run `bun pm trust onnxruntime-node`, because Bun does not run the script that downloads ONNX Runtime's CUDA provider |
-| Release binary | The same driver and libraries. On the first run the binary downloads the CUDA provider (245 MB, once) into `~/.cache/snow-ocr`. `--no-gpu` skips it |
+| npm package on Linux ARM64 | The same driver and libraries. Then run `npx snow-ocr install-cuda` (or `bunx snow-ocr install-cuda`) once in the project. onnxruntime-node has no CUDA build for ARM64, so this command downloads one that this repository builds (87 MB) and puts it in place of the package's CPU build. To go back to the CPU build, install onnxruntime-node again |
+| Release binary on Linux x64 | The same driver and libraries. On the first run the binary downloads the CUDA provider (245 MB, once) into `~/.cache/snow-ocr`. `--no-gpu` skips it |
 | `:cuda` image | An NVIDIA driver and the NVIDIA Container Toolkit. The image contains CUDA and cuDNN |
 
 The first line of `snow-ocr page.png` and of the server's log names the GPU, or it says `CPU`.

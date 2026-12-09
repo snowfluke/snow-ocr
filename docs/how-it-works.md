@@ -71,7 +71,7 @@ GPU:
 - The pool gives the GPU to as many workers as the GPU memory permits, at 1.6 GB for each worker. Two workers used 3.1 GB together with the layout model and ArbDR. The other workers use only the CPU.
 - With ArbDR on CUDA, two workers in WSL2 read the 86 Benchmars pages at 0.9610 (0.9608 on the CPU) and the 130 DocUNet photos at 0.8390 (0.8373 on the CPU), with no fallback to the CPU.
 - Each `SnowOcrService` takes the GPU as if it were the only process. If you run more than one, set `gpu: false` on the ones that must not use the GPU.
-- Linux ARM64, macOS and Windows use the CPU. ONNX Runtime has no CUDA provider for Linux ARM64. On Windows, DirectML hung inside the graphics driver on two models. On macOS, CoreML made every engine slower on an Apple M1.
+- Linux ARM64 uses the GPU after `snow-ocr install-cuda`, because onnxruntime-node's ARM64 build has no CUDA. The command installs a build with CUDA from `.github/workflows/onnxruntime-arm64-cuda.yml`. macOS and Windows use the CPU. On Windows, DirectML hung inside the graphics driver on two models. On macOS, CoreML made every engine slower on an Apple M1.
 
 Workers:
 

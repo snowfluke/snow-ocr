@@ -7,8 +7,13 @@ import { parseArgs } from "node:util";
 import { SnowOcr } from "./snow-ocr.ts";
 
 const USAGE = `Usage: snow-ocr <file>... [options]
+       snow-ocr install-cuda
 
 Reads images and PDFs and prints each page as Markdown.
+
+On Linux ARM64, install-cuda puts an ONNX Runtime build with CUDA in place of
+onnxruntime-node's CPU build, so that snow-ocr can use an NVIDIA GPU such as
+the GB10.
 
 Options:
   --lines          Print the text lines only, with no layout (with --json:
@@ -20,6 +25,17 @@ Options:
   --out <dir>      Write one file per input instead of printing
   --version        Show the version
   --help           Show this text`;
+
+if (process.argv[2] === "install-cuda") {
+  const { installCudaArm64 } = await import("./device/cuda-arm64.ts");
+  try {
+    await installCudaArm64((line) => console.error(`snow-ocr: ${line}`));
+    process.exit(0);
+  } catch (e) {
+    console.error(`snow-ocr: install-cuda: ${e instanceof Error ? e.message : String(e)}`);
+    process.exit(1);
+  }
+}
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,

@@ -51,3 +51,12 @@ jobs:
           npx snow-ocr "$GITHUB_WORKSPACE/assets/sample-page.png" "$GITHUB_WORKSPACE/assets/sample-page.pdf" --out out
           grep -F "Heat Flow in a Thin Rod" out/sample-page.png.md
           grep -F "Aluminium" out/sample-page.pdf.md
+      # The runner has no GPU, so this checks the download, the hash, the file
+      # swap and that the CUDA build still reads on the CPU.
+      - name: Install the CUDA build (ARM64) and read the sample page again
+        if: matrix.os == 'ubuntu-24.04-arm'
+        working-directory: ${{ runner.temp }}/app
+        run: |
+          npx snow-ocr install-cuda
+          npx snow-ocr "$GITHUB_WORKSPACE/assets/sample-page.png" --out out-cuda
+          grep -F "Heat Flow in a Thin Rod" out-cuda/sample-page.md

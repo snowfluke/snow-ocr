@@ -110,8 +110,8 @@ function nvidiaGpu(): { name: string; memoryMiB: number } | null {
 }
 
 /**
- * Only CUDA on Linux (x64: onnxruntime-node ships no CUDA provider for ARM64)
- * counts as a GPU, and only the fixed-shape models run on it: with every model
+ * Only CUDA on Linux counts as a GPU (on ARM64 after `snow-ocr install-cuda`,
+ * because onnxruntime-node's arm64 binding has no CUDA: src/device/cuda-arm64.ts), and only the fixed-shape models run on it: with every model
  * on CUDA a 2-worker pool read 6.4 pages/min against 10.2 on the CPU, because
  * text lines come in many shapes. The others are left out on purpose:
  * - CoreML (macOS): on an M1 it made every engine slower (Indra about 1.1 s a

@@ -1,12 +1,14 @@
 // `snow-ocr install-cuda`: gives onnxruntime-node a CUDA build on Linux ARM64
-// (NVIDIA GB10 and other Grace machines). onnxruntime-node's arm64 binding is
+// for the NVIDIA GB10. onnxruntime-node's arm64 binding is
 // compiled without CUDA, and ONNX Runtime publishes no Linux ARM64 CUDA build.
 // This repository builds one (.github/workflows/onnxruntime-arm64-cuda.yml)
 // and publishes the package's whole bin/napi-v6/linux/arm64 folder as a
 // release asset. The command puts that folder in place of the installed one.
 // After it, detectGpu (profile.ts) finds the cuda backend and the provider
 // library, the same as on x64. The machine still needs the CUDA 13 runtime and
-// cuDNN 9.
+// cuDNN 9. The CUDA code is compiled for compute capability 12.1 only (the
+// GB10), because each added GPU architecture adds build hours on the 4-core
+// runner; another GPU would fail when a session starts, so the command refuses it.
 // ponytail: npm package only. The linux-arm64 release binary and the ARM64
 // Docker image stay on the CPU; embedding this binding in the binary build
 // and fetching the provider on the first run, as scripts/binary/cuda-provider.ts
@@ -19,6 +21,8 @@ import path from "node:path";
 
 /** The build for onnxruntime-node 1.31.1, pinned by its SHA-256. */
 const BUILD = {
+  /** The compute capability its CUDA code is compiled for (CMAKE_CUDA_ARCHITECTURES=121). */
+  computeCapability: "12.1",
   onnxRuntimeVersion: "1.31.1",
   url: "https://github.com/snowfluke/snow-ocr/releases/download/ort-1.31.1-linux-arm64-cuda13/onnxruntime-node-1.31.1-linux-arm64-cuda13.tar.gz",
   sha256: "eb7f04bd3773c8216eeac78d26bb9eed05147726137e6067484d2ad8bacf6949",
@@ -41,6 +45,16 @@ function onnxRuntimeNodeDir(): string {
   return path.join(path.dirname(createRequire(import.meta.url).resolve("onnxruntime-node")), "..");
 }
 
+/** The compute capability of the first NVIDIA GPU, or null when nvidia-smi finds none. */
+function computeCapability(): string | null {
+  try {
+    const out = execFileSync("nvidia-smi", ["--query-gpu=compute_cap", "--format=csv,noheader"], { encoding: "utf8", timeout: 5000 });
+    return out.split("\n")[0]?.trim() || null;
+  } catch {
+    return null; // no driver or no GPU: the build still reads on the CPU
+  }
+}
+
 /** The backend names the binding in `pkgDir` lists, read in a new process, because this process has the old binding loaded. */
 function backendsOf(pkgDir: string): string[] {
   const script = `console.log(require(${JSON.stringify(pkgDir)}).listSupportedBackends().map((b) => b.name).join(","))`;
@@ -51,6 +65,10 @@ function backendsOf(pkgDir: string): string[] {
 export async function installCudaArm64(log: (line: string) => void): Promise<void> {
   if (process.platform !== "linux" || process.arch !== "arm64") {
     throw new Error(`install-cuda is for Linux ARM64, and this is ${process.platform} ${process.arch}. On Linux x64, onnxruntime-node installs its CUDA provider itself`);
+  }
+  const cap = computeCapability();
+  if (cap !== null && cap !== BUILD.computeCapability) {
+    throw new Error(`the CUDA build is compiled for the GB10 (compute capability ${BUILD.computeCapability}), and this GPU has ${cap}`);
   }
   const pkgDir = onnxRuntimeNodeDir();
   const version: string = JSON.parse(readFileSync(path.join(pkgDir, "package.json"), "utf8")).version;

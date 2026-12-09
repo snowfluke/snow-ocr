@@ -97,6 +97,24 @@ export function useOnnxRuntimeLibraryDir(dir: string): void {
   onnxRuntimeLibraryDir = dir;
 }
 
+/** nvidia-smi's answer for a GPU without memory of its own, such as the GB10, which shares the system memory. */
+const SHARED_MEMORY = /^\[N\/A\]$|^Not Supported$/;
+
+/**
+ * The first GPU in the output of `nvidia-smi --query-gpu=name,memory.total
+ * --format=csv,noheader,nounits`, or null when there is none. A GPU that
+ * shares the system memory gets `systemMemoryMiB`. (ponytail: the workers'
+ * own memory budget (WORKER_MEMORY_MIB) comes from the same memory there, and
+ * deviceProfile does not subtract it; the GB10 has 128 GB, so this has room.)
+ */
+export function gpuOfNvidiaSmi(out: string, systemMemoryMiB: number): { name: string; memoryMiB: number } | null {
+  const [name, memory = ""] = (out.split("\n")[0] ?? "").split(",").map((f) => f.trim());
+  if (!name) return null;
+  if (SHARED_MEMORY.test(memory)) return { name, memoryMiB: systemMemoryMiB };
+  const memoryMiB = Number(memory);
+  return Number.isFinite(memoryMiB) ? { name, memoryMiB } : null;
+}
+
 function nvidiaGpu(): { name: string; memoryMiB: number } | null {
   let out: string;
   try {
@@ -104,9 +122,7 @@ function nvidiaGpu(): { name: string; memoryMiB: number } | null {
   } catch {
     return null; // no driver or no GPU: the CPU path is the answer, not an error
   }
-  const [name, memory] = (out.split("\n")[0] ?? "").split(",").map((f) => f.trim());
-  const memoryMiB = Number(memory);
-  return name && Number.isFinite(memoryMiB) ? { name, memoryMiB } : null;
+  return gpuOfNvidiaSmi(out, Math.floor(os.totalmem() / 2 ** 20));
 }
 
 /**

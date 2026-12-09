@@ -12,8 +12,8 @@ const USAGE = `Usage: snow-ocr <file>... [options]
 Reads images and PDFs and prints each page as Markdown.
 
 On Linux ARM64, install-cuda puts an ONNX Runtime build with CUDA in place of
-onnxruntime-node's CPU build, so that snow-ocr can use an NVIDIA GPU such as
-the GB10.
+onnxruntime-node's CPU build, so that snow-ocr can use the GPU of an NVIDIA
+GB10.
 
 Options:
   --lines          Print the text lines only, with no layout (with --json:

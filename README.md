@@ -162,7 +162,7 @@ Then open http://localhost:5173. Point at a block of the Markdown to see its reg
 
 ## Benchmark guide
 
-snow-ocr chooses its setup from the machine. You do not set it.
+This guide is for [Benchmars](https://benchmars.devoutsys.com/) and other benchmark runs. snow-ocr chooses its setup from the machine. You do not set it.
 
 | Machine | What snow-ocr does |
 |---|---|
@@ -192,6 +192,35 @@ To measure:
 |---|---|
 | Pages per minute | `SnowOcr.create()`, then send all files at once to `recognizeDocument` (`Promise.all`) |
 | Time for one page | `SnowOcrService`, one `recognizeDocument` at a time |
+
+```ts
+import { SnowOcr, SnowOcrService } from "snow-ocr";
+
+const files = ["page-001.png", "page-002.png"]; // the benchmark's page files
+
+// Pages per minute: the pool reads all files in parallel.
+const ocr = SnowOcr.create();
+// Not timed: one read for each worker starts the workers and loads their models.
+await Promise.all(Array.from({ length: ocr.device.maxWorkers }, () => ocr.recognizeDocument(files[0])));
+const start = performance.now();
+const pages = await Promise.all(files.map((file) => ocr.recognizeDocument(file)));
+const minutes = (performance.now() - start) / 60_000;
+console.log(`${(files.length / minutes).toFixed(1)} pages per minute`);
+await ocr.close();
+
+// Time for one page: one process, one page at a time.
+const reader = new SnowOcrService();
+await reader.initialize();
+await reader.recognizeDocument(files[0]); // not timed: the first read loads the models
+for (const file of files) {
+  const t = performance.now();
+  const [page] = await reader.recognizeDocument(file);
+  console.log(`${file}: ${Math.round(performance.now() - t)} ms`, page.markdown.length);
+}
+await reader.destroy();
+```
+
+Save the code as `bench.mjs` and run it with Bun (`bun bench.mjs`) or Node.js 22 or later (`node bench.mjs`). We measured every figure in this README with Bun. Node.js 25 gave the same scores on 10 of the original pages: 8 pages had the same Markdown, and 2 had differences only in LaTeX. We did not measure the speed with Node.js.
 
 - Read one page first and do not time it. The first read downloads and loads the models.
 - In a container with CPU or memory limits, set the workers yourself (`workers`, or `SNOW_OCR_WORKERS` for the Docker image). The pool counts the cores and memory of the host.

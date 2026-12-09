@@ -15,7 +15,7 @@ Word F1 on the 86 pages of the [Benchmars](https://benchmars.devoutsys.com/) OCR
 
 | Engine | Word F1 | Pages per minute |
 |---|---|---|
-| snow-ocr 0.1 | **0.9608** | 44 to 49 on a 6-core laptop CPU |
+| snow-ocr (0.1.0 to this version) | **0.9608** | 44 to 49 on a 6-core laptop CPU |
 | Unlimited-OCR-2, SGLang | 0.9573 | 29.1 on an NVIDIA GB10 GPU |
 | Unlimited-OCR-2, Transformers | 0.9440 | not published |
 | Best single ppu engine | 0.8981 | 16.8 |

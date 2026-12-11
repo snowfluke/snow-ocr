@@ -1876,15 +1876,16 @@ slides show more boxes than upright ones (8 against 73).
 
 Against the run above: DocParsingBench 0.9175 -> 0.9198 (that page 0.071 ->
 0.947, no other page changed); ParseBench, originals and held-out: no page
-turned. Summed page time: ParseBench, held-out and originals within 1%
-(1,639 -> 1,622 s, 1,275 -> 1,288 s, 638 -> 640 s); DocParsingBench +4%
-(2,328 -> 2,421 s), not yet split into the check's own time and the
-difference between two runs.
+turned. The check ran on 40 of 1,100 pages and took 6.6 s of 5,971 s of
+summed page time (0.1%; `timings.sidewaysCheck` of the next run). The 4% by
+which DocParsingBench's summed page time rose in this run (2,328 -> 2,421 s)
+was the difference between two runs: the run after it, with the check
+timed, took 2,415 s.
 
 Debt: no test checks `Page.rotation` or the frame of the boxes on a page
 that was turned this way; the integration test covers the decision only.
 
-### Math tokens on formula pages (in the code; DocParsingBench and ParseBench not yet measured)
+### Math tokens on formula pages (adopted)
 
 On a page with 8 or more formulas (`DENSE_MATH_MIN_FORMULAS`,
 `src/fusion/math-variables.ts`): a lone capital other than A and I, a
@@ -1900,10 +1901,20 @@ NakaNino run without the rules:
 | Book | 37 | 0.9454 | 0.9486 | +0.12 (0.05 / 0.06) | 12 / 0 |
 | Academic paper | 37 | 0.9600 | 0.9610 | +0.04 (0.02 / 0.01) | 5 / 2 |
 
-The baseline is from another machine, and the threshold of 8 formulas was
-not varied in the pipeline. The same rules simulated on saved Markdown gave
-DocParsingBench -0.14 to -0.06 page-points and ParseBench +0.03 to +0.07,
-depending on the threshold. The run on NakaNino that settles this is `r3-*`.
+That baseline is from another machine. On NakaNino, all four sets against
+the run without the rules (all / even / odd):
+
+| Set | Before | After | Page-points | Pages up / down |
+|---|---|---|---|---|
+| 85 originals | 0.9614 (0.9561/0.9666) | 0.9625 (0.9578/0.9670) | +0.09 | 7 / 2 |
+| 175 held-out | 0.9542 (0.9503/0.9582) | 0.9558 (0.9519/0.9596) | +0.27 | 23 / 2 |
+| DocParsingBench, 379 | 0.9198 (0.9169/0.9228) | 0.9198 (0.9169/0.9226) | -0.03 | 2 / 6 |
+| ParseBench, 461 | 0.8979 (0.8936/0.9021) | 0.8979 (0.8937/0.9021) | +0.01 | 1 / 0 |
+
+At the site's page counts: 0.36 x 755/260 - 0.03 + 0.01 = +1.03
+page-points. The threshold of 8 formulas was not varied in the pipeline; on
+saved Markdown, thresholds from 2 to 25 formula spans gave the same gain
+within 0.1.
 
 ## 2026-12-11, GB10 (not run on the machine)
 
@@ -1932,4 +1943,18 @@ ubuntu2404/sbsa repository); a note for a driver older than 580.142; and a
 a failed check it exits with the cause. A second run skips the download.
 The Linux ARM64 path of the checks has run on no machine yet: the CI job
 (no GPU) is its first test.
+
+## 2026-12-11, decisions and the clean test set
+
+Decided (the user takes the recommendation): headers, footers and page
+numbers stay out of the Markdown again (-1.30 page-points when printed, see
+the correction above); the dollar-sign rule for tables stays; the other 494
+English OmniDocBench pages are fetched (476 MiB, opendatalab/OmniDocBench).
+
+`bun bench/make-page-sets.ts rest` split those 494 pages by seed 20261211,
+per source type, before any image was fetched (commit 8fb0598):
+`odb-dev.en.json` has 249 pages to look at, `odb-final.en.json` has 245
+pages to score once per release candidate. Pages per type, development /
+final: academic papers 85 / 84, books 47 / 47, slides 42 / 41, magazines
+24 / 23, exam papers 23 / 22, newspapers 20 / 20, textbooks 8 / 8.
 

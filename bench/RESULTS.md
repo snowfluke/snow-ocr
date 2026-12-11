@@ -1551,3 +1551,38 @@ most other pages lose a little. The most a per-page choice can give is
 the open question. The rest of the scan loss is character misreads on
 degraded print (`das`: "organtzaton", "audil"), letter-spaced words, and form
 line numbers the reference leaves out.
+
+### Dense print
+
+`src/engines/dense-print.ts`: when Indra's lines overlap (share >= 0.02),
+the detector runs at 1,024 and at 1,536 px. If the larger side finds 1.5
+times as many boxes, about 1.5 times as tall (1.2 to 1.8), and less
+overlapped, every later step reads the page with the detector at 1,536.
+The thresholds come from the 112 scans above, so this set is not held out.
+
+| Set (Mac, CPU, 4 workers) | Pages that take it | Before | After |
+|---|---|---|---|
+| ParseBench 461, quick | 3 (`protest`, `scanbook`, `topofthenews`) | 0.8807 (0.8773/0.8842) | 0.8821 (0.8773/0.8869) |
+| Same 3 pages, document | | `protest` 0.184 | `protest` 0.969; others unchanged |
+| 86 Benchmars previews, quick | 0 | | unchanged |
+
+ParseBench document mode: (0.969 - 0.184) / 461 = +0.0017. The check runs in
+full on 70 of 461 ParseBench pages and 24 of 86 previews, 4.3% to 4.6% of
+quick-mode page time. The dense newspapers do not pass the overlap check,
+which is wanted: on the WSJ preview the larger side scored 0.902 against
+0.922. Not yet run: OmniDocBench originals and held-out, DocParsingBench,
+the distorted sets (NakaNino).
+
+`paper8col` (5,296 px) took 12.3 times the median page in quick mode before
+this change and 15.2 times after; it is over the site's limit of 10 either
+way.
+
+### Fused route on scans: no page signal found
+
+Paddle's recognizer reads degraded print worse than Indra (`lowq`: Indra
+"contribuirán económicamente", Paddle "coetboisãa cconémicaniçnte"), so
+the lines it re-reads lose words. Signals that did not separate these
+pages from OmniDocBench pages where fusion gains: Indra's mean line
+confidence, its unsure and low-confidence shares, and the share of pure
+white among light pixels (scans: median 0.917; OmniDocBench originals
+0.934).

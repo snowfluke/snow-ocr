@@ -7,6 +7,7 @@ import type { ReadMode } from "../device/profile.ts";
 import { uprightTurn, indraBlocks, indraPlacedLines, medianLineHeight, MIN_TILT_DEGREES, openIndra, TINY_PRINT_PX, untilted, upscale } from "../engines/indra.ts";
 import { lazyStages, openPaddle, paddleBlocks, stagesOf, type PaddleStages } from "../engines/paddle.ts";
 import { installIndraAssist, type AssistedPaddle } from "../engines/indra-assist.ts";
+import { DENSE_LONG_SIDE, hasMergedLines, withDetectorSide } from "../engines/dense-print.ts";
 import { FLATTENING, flattenIfBent } from "./page-curl.ts";
 import { indraIsEnough } from "./page-route.ts";
 import type { EngineSession, GpuProvider } from "../engines/session.ts";
@@ -88,6 +89,24 @@ export async function readPage(e: Engines, input: Canvas, paddleResult?: Documen
     indra = await e.indra.convert(canvas as never);
     timings.untilt = since(t);
   }
+
+  // Dense print whose lines merge at the detector's own side is read again
+  // with the detector at DENSE_LONG_SIDE, by every step that follows.
+  t = performance.now();
+  const dense = await hasMergedLines(e.indra, canvas, indra);
+  timings.denseCheck = since(t);
+  if (!dense) return readUpright(e, canvas, indra, paddleResult, tilt, t0, timings);
+  return withDetectorSide(e.indra, DENSE_LONG_SIDE, async () => {
+    t = performance.now();
+    const denseIndra = await e.indra.convert(canvas as never);
+    timings.indraDense = since(t);
+    return readUpright(e, canvas, denseIndra, paddleResult, tilt, t0, timings);
+  });
+}
+
+/** The rest of readPage, on a page that is upright and flat. */
+async function readUpright(e: Engines, canvas: Canvas, indra: IndraPage, paddleResult: DocumentResult | undefined, tilt: number, t0: number, timings: Record<string, number>): Promise<Page> {
+  let t: number;
   const { width, height } = canvas;
 
   if (medianLineHeight(indra) < TINY_PRINT_PX) {

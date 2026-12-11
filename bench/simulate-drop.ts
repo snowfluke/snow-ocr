@@ -42,6 +42,19 @@ const RULES: Record<string, (c: Ctx) => boolean> = {
   "any route: headings": (c) => c.block.kind === "heading",
 };
 
+/** A text segment as dumped, with both engines' confidence in its line when a bench build attached them to the box. */
+type DumpedSegment = { kind: string; text: string; box: { pc?: number; ic?: number } };
+/** Rules on single lines of the fused pages: Paddle's confidence `pc` (undefined: the line kept Indra's reading or the page was turned), Indra's `ic` (undefined: no Indra line at that place). */
+const LINE_RULES: Record<string, (pc: number | undefined, ic: number | undefined, block: Dumped) => boolean> = {
+  "fused lines: Paddle < 0.8 and Indra < 0.8 or absent": (pc, ic) => pc !== undefined && pc < 0.8 && (ic === undefined || ic < 0.8),
+  "fused lines: Paddle < 0.8 and Indra < 0.8 or absent, outside every region": (pc, ic, b) => pc !== undefined && pc < 0.8 && (ic === undefined || ic < 0.8) && b.debug?.label === "unassigned",
+  "fused lines: Paddle < 0.8 and Indra < 0.8 (both read it)": (pc, ic) => pc !== undefined && pc < 0.8 && ic !== undefined && ic < 0.8,
+  "fused lines: Paddle < 0.8 and no Indra line": (pc, ic) => pc !== undefined && pc < 0.8 && ic === undefined,
+  "fused lines: Paddle < 0.6 and Indra < 0.6 or absent": (pc, ic) => pc !== undefined && pc < 0.6 && (ic === undefined || ic < 0.6),
+  "fused lines: Paddle < 0.9 and Indra < 0.9 or absent": (pc, ic) => pc !== undefined && pc < 0.9 && (ic === undefined || ic < 0.9),
+  "fused lines: Indra < 0.8, outside every region": (pc, ic, b) => ic !== undefined && ic < 0.8 && b.debug?.label === "unassigned",
+};
+
 const bag = (ws: string[]) => {
   const m = new Map<string, number>();
   for (const w of ws) m.set(w, (m.get(w) ?? 0) + 1);
@@ -59,7 +72,7 @@ function f1Of(out: Map<string, number>, ref: Map<string, number>, all: Map<strin
 }
 
 type Acc = { points: number; even: number; odd: number; up: number; down: number; site: number; changed: string[] };
-const acc = new Map<string, Acc>(Object.keys(RULES).filter((r) => !process.env.RULE || r === process.env.RULE).map((r) => [r, { points: 0, even: 0, odd: 0, up: 0, down: 0, site: 0, changed: [] }]));
+const acc = new Map<string, Acc>([...Object.keys(RULES), ...Object.keys(LINE_RULES)].filter((r) => !process.env.RULE || r === process.env.RULE).map((r) => [r, { points: 0, even: 0, odd: 0, up: 0, down: 0, site: 0, changed: [] }]));
 let pages = 0;
 
 for (const arg of process.argv.slice(2)) {
@@ -79,14 +92,22 @@ for (const arg of process.argv.slice(2)) {
     for (const [name, a] of acc) {
       const left = new Map(out);
       let dropped = 0;
-      for (const block of page.blocks) {
-        if (!printed(block)) continue;
-        const c: Ctx = { page, block, areaShare: ((block.box.x1 - block.box.x0) * (block.box.y1 - block.box.y0)) / (page.width * page.height), top: block.box.y0 / page.height, bottom: block.box.y1 / page.height, bodyWords };
-        if (!RULES[name]!(c)) continue;
-        for (const w of words(blockText(block))) {
+      const drop = (text: string) => {
+        for (const w of words(text)) {
           const k = left.get(w) ?? 0;
           if (k > 0) { left.set(w, k - 1); dropped++; }
         }
+      };
+      for (const block of page.blocks) {
+        if (!printed(block)) continue;
+        const lineRule = LINE_RULES[name];
+        if (lineRule) {
+          if (!page.source.startsWith("fusion") || !("lines" in block)) continue;
+          for (const line of block.lines) for (const seg of line.segments as unknown as DumpedSegment[]) if (seg.kind === "text" && lineRule(seg.box.pc, seg.box.ic, block)) drop(seg.text);
+          continue;
+        }
+        const c: Ctx = { page, block, areaShare: ((block.box.x1 - block.box.x0) * (block.box.y1 - block.box.y0)) / (page.width * page.height), top: block.box.y0 / page.height, bottom: block.box.y1 / page.height, bodyWords };
+        if (RULES[name]!(c)) drop(blockText(block));
       }
       if (!dropped) continue;
       const d = f1Of(left, ref, all, refWords.length) - base;

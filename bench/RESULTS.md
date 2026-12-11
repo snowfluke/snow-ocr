@@ -1876,9 +1876,15 @@ slides show more boxes than upright ones (8 against 73).
 
 Against the run above: DocParsingBench 0.9175 -> 0.9198 (that page 0.071 ->
 0.947, no other page changed); ParseBench, originals and held-out: no page
-turned. Page time: within 1% on all four sets.
+turned. Summed page time: ParseBench, held-out and originals within 1%
+(1,639 -> 1,622 s, 1,275 -> 1,288 s, 638 -> 640 s); DocParsingBench +4%
+(2,328 -> 2,421 s), not yet split into the check's own time and the
+difference between two runs.
 
-### Math tokens on formula pages (adopted)
+Debt: no test checks `Page.rotation` or the frame of the boxes on a page
+that was turned this way; the integration test covers the decision only.
+
+### Math tokens on formula pages (in the code; DocParsingBench and ParseBench not yet measured)
 
 On a page with 8 or more formulas (`DENSE_MATH_MIN_FORMULAS`,
 `src/fusion/math-variables.ts`): a lone capital other than A and I, a
@@ -1893,3 +1899,8 @@ NakaNino run without the rules:
 | Exam paper | 37 | 0.9673 | 0.9734 | +0.22 (0.11 / 0.11) | 25 / 0 |
 | Book | 37 | 0.9454 | 0.9486 | +0.12 (0.05 / 0.06) | 12 / 0 |
 | Academic paper | 37 | 0.9600 | 0.9610 | +0.04 (0.02 / 0.01) | 5 / 2 |
+
+The baseline is from another machine, and the threshold of 8 formulas was
+not varied in the pipeline. The same rules simulated on saved Markdown gave
+DocParsingBench -0.14 to -0.06 page-points and ParseBench +0.03 to +0.07,
+depending on the threshold. The run on NakaNino that settles this is `r3-*`.

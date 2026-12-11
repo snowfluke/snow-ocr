@@ -115,16 +115,16 @@ function fenced(code: string): string {
 }
 
 /**
- * True for a block the Markdown leaves out: a formula region nobody could
- * read, and a figure whose text is part of the picture. Page headers, footers
- * and page numbers stay in: ParseBench's references count them and
- * DocParsingBench's do not, and keeping them gave +1.06 page-points over
- * Benchmars' three sets (bench/RESULTS.md, "Headers, footers and page
- * numbers"). Their blocks keep the role "furniture", so a caller can tell
- * them apart.
+ * True for a block the Markdown leaves out: page headers, footers and page
+ * numbers ("furniture"), a formula region nobody could read, and a figure
+ * whose text is part of the picture. ParseBench's references count the
+ * furniture and DocParsingBench's do not; printing it costs 1.30 page-points
+ * at Benchmars' page counts (bench/RESULTS.md, "Correction: headers, footers
+ * and page numbers"). The blocks are still returned, with the role
+ * "furniture".
  */
 export function leftOutOfMarkdown(block: Block): boolean {
-  if (block.kind === "text") return block.role === "unread-formula";
+  if (block.kind === "text") return block.role === "furniture" || block.role === "unread-formula";
   return block.kind === "figure" && !block.textIsContent;
 }
 

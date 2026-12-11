@@ -11,9 +11,9 @@ export type Segment = { kind: "text" | "math"; text: string; box: Rect };
 export type Line = { segments: Segment[] };
 
 /**
- * What a text block is on the page. `furniture` marks headers, footers and
- * page numbers; they are in the markdown. `unread-formula` (a display formula
- * no math reader could read, kept as its raw line text) stays out of it.
+ * What a text block is on the page. Two roles stay out of the markdown:
+ * `furniture` (headers, footers, page numbers) and `unread-formula` (a display
+ * formula no math reader could read, kept as its raw line text).
  */
 export type TextRole = "paragraph" | "caption" | "footnote" | "list" | "contents" | "reference" | "furniture" | "unread-formula" | "other";
 

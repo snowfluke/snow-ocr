@@ -1520,3 +1520,34 @@ fails a page at 10). Peak memory of the 5-worker pool on DocParsingBench:
 - On scanned pages the route sends 43 to fusion, which scores 0.7486
   against Indra's 0.7719 there (-1.00 page-points); Indra itself misreads
   speckled scans (detection loses whole lines).
+
+### Scanned pages: where the words go (2026-12-11)
+
+The 112 ParseBench `text_ocr` pages, quick mode (Indra alone) on the Mac,
+CPU, 4 workers: 0.8655 (even 0.8498, odd 0.8813), the same as on NakaNino.
+Site: snow-ocr 0.8674, Unlimited-OCR-2 0.9160.
+
+Fusion is worse than Indra on these pages for both precision and recall: the
+route sends the pages where Indra is unsure, and Paddle's recognizer reads
+those degraded lines worse still (`lowq` precision 0.41 against 0.61).
+
+Indra's detector reads every page at a long side of 1,024 px
+(`det_long_side` in the model's meta.json) and only reruns larger when the
+median box is under 9 px there. On dense print the lines merge into blobs
+taller than 9 px, so the rerun does not start: `protest` (1,700 x 2,800 px)
+has 36 lines found of about 80, recall 0.23. Drawing the page at 2x does not
+help, because the detector resizes it back to 1,024.
+
+| Detector long side | 112 scans | Even | Odd |
+|---|---|---|---|
+| 1,024 (default) | 0.8655 | 0.8498 | 0.8813 |
+| 1,536 | 0.8606 | 0.8407 | 0.8805 |
+| 2,048 | 0.8642 | 0.8485 | 0.8799 |
+| Best of the three per page (answer known) | 0.8794 | | |
+
+`protest` recall goes 0.23 -> 0.98 at 1,536, but `orientedtex` loses 0.89 and
+most other pages lose a little. The most a per-page choice can give is
+(0.8794 - 0.8655) x 112 = 1.56 page-points; a gate that finds merged lines is
+the open question. The rest of the scan loss is character misreads on
+degraded print (`das`: "organtzaton", "audil"), letter-spaced words, and form
+line numbers the reference leaves out.

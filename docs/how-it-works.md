@@ -9,6 +9,9 @@ image or PDF
   PDF page with a text layer that passes the checks -> PDF text, no OCR
   other page:
     Indra: whole page first (turn, tilt, lines with confidence, inline math)
+    10 lines or fewer, and the page turned a quarter shows 6 or more text
+      lines, at least twice the upright page's -> the page is turned a
+      quarter, and Indra reads it again (print set sideways)
     page upright or turned a quarter (measured upright):
       ArbDR stages 1 and 2 (a landscape page turned to portrait); bend > 2 degrees
         -> ArbDR flattens the page, Indra reads it again
@@ -21,23 +24,27 @@ image or PDF
     Indra median line height < 10 px -> the page drawn at 2x size, Indra
       reads it again, and the Paddle pipeline below reads the 2x page
       (boxes are scaled back)
-    other page: no line with $ and fewer than 30% of lines below
-      confidence 0.97 -> Indra's reading (about a third of the pages)
+    other page: no line with $, no table in Indra's layout and fewer than
+      30% of lines below confidence 0.97, or most letters in a script that
+      Paddle's recognizer cannot read -> Indra's reading
       Paddle document pipeline: page orientation, layout, tables, formulas
         text lines found by Indra's detector
         lines Indra read with confidence >= 0.90 keep Indra's reading;
           Paddle's recognizer reads the rest
         inline formulas in a line Indra read with math skip pix2text-mfr
-      -> block rules -> word breaks -> inline math -> math variables
-      -> Markdown
-quick mode: Indra only; merged lines: the 1,536 px detector; print under 10 px: Indra on the page at 2x size
+      -> block rules -> a line Paddle re-read below confidence 0.90 takes
+         Indra's reading -> word breaks -> inline math -> math variables
+      -> on a page with 8 or more formulas: lone capitals, tuples, joined
+         variables and compared numbers are math
+      -> Markdown; a table's dollar signs do not pair with signs outside it
+quick mode: Indra only; sideways print: the page turned a quarter; merged lines: the 1,536 px detector; print under 10 px: Indra on the page at 2x size
 ```
 
 ## Stages
 
 | Stage | Model | Why |
 |---|---|---|
-| Page route | Indra's line confidence and `$` signs | On the original pages: 34 of 86 pages skip Paddle, at -0.0007 against Paddle on every page and about 10% more pages per minute. On the previews: 0.9621 against 0.9624, 17.5% more pages per minute |
+| Page route | Indra's line confidence, `$` signs, its layout's tables, and the script of the page | On the original pages, with the confidence and `$` rules: 34 of 86 pages skip Paddle, at -0.0007 against Paddle on every page and about 10% more pages per minute. On the previews: 0.9621 against 0.9624, 17.5% more pages per minute. Indra's layout labels charts as tables and prints their numbers, so a page with a table goes to Paddle: +2.11 page-points on DocParsingBench and +0.84 on the held-out pages, for 6% to 16% more page time. A page in a script Paddle's recognizer has no letters for stays with Indra |
 | Page orientation | PP-LCNet_x1_0_doc_ori (Paddle) | 99.4% correct on 344 turned pages; Indra 91.9% |
 | Page tilt | Indra's measurement; Paddle's deskew off | Paddle's deskew measured a 15-degree newspaper page as -45 and read nothing; with Indra's, pages turned 15 degrees scored 0.9527 instead of 0.8829 |
 | Flattening photos | ArbDR fast mode (L-Net, C-Net, one F-Net step) through ppu-paddle-ocr, only on bent photos; a page Indra finds turned a quarter is measured upright, and a landscape page is turned to portrait and kept flattened only when Indra's unsure share falls to 0.3 of the original or less | 130 DocUNet photos 0.5395 to 0.8547 against the flat scans' reading (0.8376 before landscape photos were flattened); UVDoc on every photo 0.7794. The 126 portrait DocUNet photos turned a quarter: 0.4542 to 0.8358. No page of the 86 Benchmars pages is flattened, and one of the 175 held-out pages (a landscape slide, 0.978 to 0.983 in the offline test); flattening every page cost the 86 pages 1.2 points |

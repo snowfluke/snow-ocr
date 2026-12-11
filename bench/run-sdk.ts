@@ -2,7 +2,7 @@
 // worker pool, as a caller's would. Scores with the replica, and reports page
 // time and the peak memory of all snow-ocr processes together.
 // Usage: bun bench/run-sdk.ts [document|quick] [workers]
-// EVERY=n reads every nth page only (for pool-size sweeps); GPU=0 forces the CPU.
+// EVERY=n reads every nth page only (for pool-size sweeps); GPU=0 forces the CPU; OUT=<folder> sets the output folder.
 import { execFileSync } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -17,7 +17,8 @@ const mode = (process.argv[2] ?? "document") as "document" | "quick";
 const workers = process.argv[3] ? Number(process.argv[3]) : undefined;
 const every = Number(process.env.EVERY ?? 1);
 const items = (await loadBench()).items.filter((_, i) => i % every === 0);
-const outDir = path.join(import.meta.dir, "out", mode + imageTag);
+// OUT names the output folder under bench/out, so two runs of one page set can be kept side by side.
+const outDir = path.join(import.meta.dir, "out", process.env.OUT ?? mode + imageTag);
 await mkdir(outDir, { recursive: true });
 
 // Windows has no ps; the working set from CIM stands in for RSS. A PowerShell
@@ -87,4 +88,6 @@ const summary = {
   sources,
 };
 await writeFile(path.join(import.meta.dir, "out", `summary-${mode}.json`), JSON.stringify(summary, null, 2));
+// Each page's route and timings, for per-page comparisons between runs.
+await writeFile(path.join(outDir, "pages.json"), JSON.stringify(Object.fromEntries(rows.map((r) => [r.it.id, { source: r.page.source, timings: r.page.timings, f1: r.score?.f1 ?? null }]))));
 console.log(JSON.stringify(summary, null, 2));

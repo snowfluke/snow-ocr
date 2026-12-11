@@ -34,11 +34,12 @@ export type Block = HeadingBlock | TextBlock | TableBlock | FormulaBlock | CodeB
 /**
  * How the page was read:
  * - `fusion`: Paddle layout and lines, each line checked against Indra.
- * - `indra-upscaled`: print too small for the layout pipeline, read by Indra at twice the size.
+ * - `fusion-upscaled`: the same, on the page drawn at twice its size, because the print is too small for Paddle's layout.
+ * - `indra-upscaled`: print too small for the layout pipeline, read by Indra alone at twice the size (quick mode, and PDF pages Paddle has read).
  * - `indra`: quick mode.
  * - `text-layer`: a PDF's own text.
  */
-export type PageSource = "fusion" | "indra-upscaled" | "indra" | "text-layer";
+export type PageSource = "fusion" | "fusion-upscaled" | "indra-upscaled" | "indra" | "text-layer";
 
 export type Page = {
   /** Blocks in reading order. */

@@ -8,17 +8,18 @@ snow-ocr uses two OCR engines together: `ppu-paddle-ocr` and `ppu-indra-ocr`. Fo
 image or PDF
   PDF page with a text layer that passes the checks -> PDF text, no OCR
   other page:
-    Indra median line height < 10 px -> Indra on the page at 2x size
-    other page:
-      Indra: whole page first (turn, tilt, lines with confidence, inline math)
-      page upright or turned a quarter (measured upright):
-        ArbDR stages 1 and 2 (a landscape page turned to portrait); bend > 2 degrees
-          -> ArbDR flattens the page, Indra reads it again
-          (a landscape page is turned back, and kept flattened only when
-          Indra's unsure share falls to 0.3 of the original or less)
-      tilt of 1 degree or more -> page turned back, Indra reads it again
-      no line with $ and fewer than 30% of lines below confidence 0.97
-        -> Indra's reading (about a third of the pages)
+    Indra: whole page first (turn, tilt, lines with confidence, inline math)
+    page upright or turned a quarter (measured upright):
+      ArbDR stages 1 and 2 (a landscape page turned to portrait); bend > 2 degrees
+        -> ArbDR flattens the page, Indra reads it again
+        (a landscape page is turned back, and kept flattened only when
+        Indra's unsure share falls to 0.3 of the original or less)
+    tilt of 1 degree or more -> page turned back, Indra reads it again
+    Indra median line height < 10 px -> the page drawn at 2x size, Indra
+      reads it again, and the Paddle pipeline below reads the 2x page
+      (boxes are scaled back)
+    other page: no line with $ and fewer than 30% of lines below
+      confidence 0.97 -> Indra's reading (about a third of the pages)
       Paddle document pipeline: page orientation, layout, tables, formulas
         text lines found by Indra's detector
         lines Indra read with confidence >= 0.90 keep Indra's reading;
@@ -26,7 +27,7 @@ image or PDF
         inline formulas in a line Indra read with math skip pix2text-mfr
       -> block rules -> word breaks -> inline math -> math variables
       -> Markdown
-quick mode: Indra only (also with the 2x rule)
+quick mode: Indra only; print under 10 px: Indra on the page at 2x size
 ```
 
 ## Stages
@@ -54,7 +55,7 @@ quick mode: Indra only (also with the 2x rule)
 - Spacing: The Markdown has no spaces between two Chinese or Japanese characters, or between one of them and a digit.
 - Zeros: In a number, the letter o becomes 0 ("£100,o0o" becomes "£100,000"). Indra reads some zeros of The Economist's font as the letter o.
 - LaTeX outside math: A LaTeX command in text, such as `\lambda` or `\leq`, becomes inline math. Without this, the scorer counts "lambda" as a word. On the original files, the zero rule and this rule together increased F1 from 0.9606 to 0.9608 on 15 pages, and decreased no page.
-- A `<` in text becomes `&lt;`, so that a renderer or the scorer does not read it as the start of an HTML tag. Pages that only Indra reads (quick mode, tiny print and the pages that the page route gives to Indra) get this rule, the spacing rule, the zero rule and the LaTeX rule too.
+- A `<` in text becomes `&lt;`, so that a renderer or the scorer does not read it as the start of an HTML tag. Pages that only Indra reads (quick mode, and the pages that the page route gives to Indra) get this rule, the spacing rule, the zero rule and the LaTeX rule too.
 
 ## Devices and workers
 

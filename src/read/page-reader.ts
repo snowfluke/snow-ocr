@@ -12,7 +12,8 @@ import { indraIsEnough } from "./page-route.ts";
 import type { EngineSession, GpuProvider } from "../engines/session.ts";
 import { fusePage } from "../fusion/fuse-page.ts";
 import { tidyIndraMarkdown, toMarkdown } from "../page/markdown.ts";
-import type { Page } from "../page/types.ts";
+import { scaledBlocks } from "../page/scale-blocks.ts";
+import type { Block, Page } from "../page/types.ts";
 
 export type Engines =
   | { mode: "quick"; indra: IndraOcrService; stages: PaddleStages }
@@ -91,27 +92,43 @@ export async function readPage(e: Engines, input: Canvas, paddleResult?: Documen
 
   if (medianLineHeight(indra) < TINY_PRINT_PX) {
     t = performance.now();
-    const big = await e.indra.convert((await upscale(canvas, 2)) as never);
+    const big = await upscale(canvas, 2);
+    const bigIndra = await e.indra.convert(big as never);
     timings.indraUpscaled = since(t);
+    if (e.mode === "quick" || paddleResult) {
+      timings.total = since(t0);
+      return indraPage(bigIndra, "indra-upscaled", 2, tilt, width, height, timings);
+    }
+    // Paddle's layout reads print this small as noise, so both engines read
+    // the page at twice its size. Fusing there, not taking Indra's reading
+    // alone, keeps Paddle's figure rule: on the 94 DocParsingBench
+    // manufacturing SOPs, drawings and charts whose text the reference leaves
+    // out (bench/RESULTS.md, "Small print fused").
+    const fused = await fusedBlocks(e, big, bigIndra, undefined, timings);
     timings.total = since(t0);
-    return indraPage(big, "indra-upscaled", 2, tilt, width, height, timings);
+    return { blocks: scaledBlocks(fused.blocks, 1 / 2), markdown: toMarkdown(fused.blocks), source: "fusion-upscaled", rotation: fused.rotation + tilt, width, height, timings };
   }
   if (e.mode === "quick" || (!paddleResult && indraIsEnough(indra))) {
     timings.total = since(t0);
     return indraPage(indra, "indra", 1, tilt, width, height, timings);
   }
+  const fused = await fusedBlocks(e, canvas, indra, paddleResult, timings);
+  timings.total = since(t0);
+  return { blocks: fused.blocks, markdown: toMarkdown(fused.blocks), source: "fusion", rotation: fused.rotation + tilt, width, height, timings };
+}
+
+/** Paddle's blocks with each line checked against Indra's, in the pixels of `canvas`. */
+async function fusedBlocks(e: Extract<Engines, { mode: "document" }>, canvas: Canvas, indra: IndraPage, paddleResult: DocumentResult | undefined, timings: Record<string, number>): Promise<{ blocks: Block[]; rotation: number }> {
   // Indra's detector boxes go to Paddle, so Paddle does not detect the lines again.
   const boxes = !paddleResult ? await e.indra.detect(canvas as never) : [];
 
-  t = performance.now();
+  let t = performance.now();
   const indraLines = indraPlacedLines(indra);
   const paddle = paddleResult ?? (await e.assisted(canvas, { lines: indraLines, boxes }));
   timings.paddle = since(t);
 
   t = performance.now();
-  const blocks = fusePage({ blocks: paddleBlocks(paddle, width, height), rotated: paddle.rotation !== 0, indra: indraLines });
-  const markdown = toMarkdown(blocks);
+  const blocks = fusePage({ blocks: paddleBlocks(paddle, canvas.width, canvas.height), rotated: paddle.rotation !== 0, indra: indraLines });
   timings.fusion = since(t);
-  timings.total = since(t0);
-  return { blocks, markdown, source: "fusion", rotation: paddle.rotation + tilt, width, height, timings };
+  return { blocks, rotation: paddle.rotation };
 }

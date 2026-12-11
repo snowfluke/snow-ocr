@@ -1445,3 +1445,59 @@ Paddle and F1:
 
 No accuracy gain: at best it takes 17 points of lines from Paddle at the same
 F1, and OCRia's own pass costs more than those lines. Not adopted.
+
+## 2026-12-11, Benchmars v2 page sets
+
+Benchmars v2 (updated 2026-12-10) scores 1,565 pages: 755 OmniDocBench, 420
+ParseBench text pages and 390 DocParsingBench pages. snow-ocr 1.0.0 scored
+0.9238, Unlimited-OCR-2 (SGLang) 0.9377. Rebuilt here
+(`bun bench/make-page-sets.ts parsebench | docparsingbench`, checked with
+`bun bench/check-v2-refs.ts`):
+
+| Set | Pages | References against the site's sample pages |
+|---|---|---|
+| ParseBench (`parsebench.en.json`, images rendered at 200 dpi) | 461 (site: 420, by a language test it does not publish) | 440 published (engine, page) scores, mean difference 0.00005, max 0.0037 |
+| DocParsingBench (`docparsingbench.en.json`) | 384 (site: 390) | 385 scores, mean difference 0.0014, max 0.0202 |
+
+Baseline, `bun bench/run-sdk.ts document 5` on NakaNino (i5-11400H, CPU),
+by source with `bun bench/score-dir.ts`: DocParsingBench 0.9044 (site
+0.9049), within 0.002 of the site on every source. ParseBench 0.8785 on 461
+pages; on the sources in both sets within 0.011 of the site.
+
+Where snow-ocr 1.0.0 loses to Unlimited-OCR-2 on the site (page count x F1
+difference): scanned pages (ParseBench text_ocr) 4.96, manufacturing SOPs
+4.28, slides 2.43, books 2.17, colorful textbooks 1.97, of 21.8 in all.
+
+### Small print fused
+
+90 of the 94 SOP pages are small images (about 600 x 850 px) with print
+under `TINY_PRINT_PX`, so Indra alone read them at 2x size, and the text of
+their drawings and charts, which the reference leaves out, went into the
+Markdown (SOP recall 0.9697, precision 0.7392). Now Paddle's pipeline also
+reads the 2x page and fusion's figure rule applies (`source:
+"fusion-upscaled"`).
+
+| Set | Before | After | Pages per minute |
+|---|---|---|---|
+| 86 Benchmars originals | 0.9608 | 0.9608 | 36 -> 38 |
+| 175 held-out OmniDocBench | 0.9418 | 0.9418 | 40 -> 40 |
+| ParseBench, 461 | 0.8785 | 0.8785 | 94 -> 86 |
+| DocParsingBench, 379 scored | 0.9044 (even 0.9016, odd 0.9072) | 0.9229 (0.9165, 0.9293) | 62 -> 46 |
+| of which SOPs, 94 | 0.8115 (0.7942, 0.8288) | 0.8893 (0.8654, 0.9132) | |
+
+No OmniDocBench or ParseBench page has print that small at 200 dpi. Of the
+146 small-print pages, 86 gain and 36 lose; the largest loss
+(education_english_00082, -0.50) is figure text the reference counts.
+Fusing only where Paddle finds a table kept 1.90 of the 7.02 page-points.
+Projected on the site's page counts: +7.24 page-points, +0.0046 F1.
+
+### Not adopted
+
+- Indra-alone route off (every page fused), with small print fused:
+  originals 0.9614, held-out 0.9426, DocParsingBench 0.9288, ParseBench
+  0.8747; projected +0.0007 F1 for 20 to 35% fewer pages per minute.
+- 3 x 3 median filter before Indra on the 112 scanned pages: 0.8656 ->
+  0.8442 (even 0.8813 -> 0.8679, odd 0.8499 -> 0.8205).
+- On scanned pages the route sends 43 to fusion, which scores 0.7486
+  against Indra's 0.7719 there (-1.00 page-points); Indra itself misreads
+  speckled scans (detection loses whole lines).

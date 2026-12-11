@@ -43,7 +43,8 @@ for (const it of items) {
   if (medianLineHeight(indra) < TINY_PRINT_PX) md = tidyIndraMarkdown(I2.get(it.id)!.result.markdown ?? "");
   else {
     const paddle = P.get(it.id)!.result;
-    const blocks = fusePage({ blocks: primaryMath(paddleBlocks(paddle, img.width, img.height)), rotated: paddle.rotation !== 0, indra: indraPlacedLines(indra) });
+    const blocks = fusePage({ blocks: primaryMath(paddleBlocks(paddle, img.width, img.height)), rotated: paddle.rotation !== 0, indra: indraPlacedLines(indra), paddleConfidence: new Map() });
+    // The cached Paddle run read every line itself, not only the lines Indra was unsure of, so the confidence floor is not modelled here.
     md = toMarkdown(blocks);
   }
   if (process.env.MD_DIR) await Bun.write(path.join(process.env.MD_DIR, `${cacheKey(it.id)}.md`), md);

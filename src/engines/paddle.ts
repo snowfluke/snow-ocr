@@ -6,7 +6,7 @@ import { MODEL_PRESETS, PaddleOcrService, type DocumentBlock, type DocumentItem,
 import type { PaddleBox } from "./indra-assist.ts";
 import type { Rect } from "../fusion/geometry.ts";
 import { figureTextIsContent } from "../page/figure-text.ts";
-import type { Block, Line, TextRole } from "../page/types.ts";
+import type { Block, Line, Segment, TextRole } from "../page/types.ts";
 import { modelBytes, type ModelFile } from "./model-files.ts";
 import type { EngineSession, GpuProvider } from "./session.ts";
 
@@ -121,8 +121,17 @@ export function lazyStages(session: EngineSession, gpu: GpuProvider, flattening:
 
 const rectOf = (b:{ x: number; y: number; width: number; height: number }): Rect => ({ x0: b.x, y0: b.y, x1: b.x + b.width, y1: b.y + b.height });
 
-function lineOf(items: readonly DocumentItem[]): Line {
-  return { segments: items.map((i) => ({ kind: i.kind === "formula" ? "math" : "text", text: i.text, box: rectOf(i.box) })) };
+/** Paddle's recognizer confidence (0 to 1) of each text segment it read, for fusion's confidence floor. */
+export type SegmentConfidence = ReadonlyMap<Segment, number>;
+
+function lineOf(items: readonly DocumentItem[], confidence: Map<Segment, number>): Line {
+  return {
+    segments: items.map((i) => {
+      const s: Segment = { kind: i.kind === "formula" ? "math" : "text", text: i.text, box: rectOf(i.box) };
+      if (s.kind === "text") confidence.set(s, i.confidence);
+      return s;
+    }),
+  };
 }
 
 const FURNITURE = new Set(["header", "header_image", "footer", "footer_image", "number"]);
@@ -138,11 +147,12 @@ function roleOf(label: string): TextRole {
   return "paragraph";
 }
 
-function blockOf(b: DocumentBlock, width: number, height: number): Block {
+function blockOf(b: DocumentBlock, width: number, height: number, confidence: Map<Segment, number>): Block {
   const box = rectOf(b.box);
+  const linesOf = (lines: readonly (readonly DocumentItem[])[]) => lines.map((l) => lineOf(l, confidence));
   switch (b.type) {
     case "heading":
-      return { kind: "heading", box, level: b.level, lines: b.lines.map(lineOf) };
+      return { kind: "heading", box, level: b.level, lines: linesOf(b.lines) };
     case "table":
       return { kind: "table", box, html: b.html };
     case "formula":
@@ -150,15 +160,21 @@ function blockOf(b: DocumentBlock, width: number, height: number): Block {
     case "code":
       return { kind: "code", box, code: b.code };
     case "figure":
-      return { kind: "figure", box, lines: b.lines.map(lineOf), textIsContent: figureTextIsContent(box, width, height) };
+      return { kind: "figure", box, lines: linesOf(b.lines), textIsContent: figureTextIsContent(box, width, height) };
     case "text":
       // A display formula the formula reader gave up on comes back as text
       // recognition of the formula image, which is noise in the body text.
-      if (b.label === "display_formula") return { kind: "text", box, role: "unread-formula", lines: b.lines.map(lineOf) };
-      return { kind: "text", box, role: roleOf(b.label), lines: b.lines.map(lineOf) };
+      if (b.label === "display_formula") return { kind: "text", box, role: "unread-formula", lines: linesOf(b.lines) };
+      return { kind: "text", box, role: roleOf(b.label), lines: linesOf(b.lines) };
   }
 }
 
+/** Paddle's blocks, with the recognizer confidence of each text segment. */
+export function paddleBlocksWithConfidence(result: DocumentResult, width: number, height: number): { blocks: Block[]; confidence: SegmentConfidence } {
+  const confidence = new Map<Segment, number>();
+  return { blocks: result.blocks.map((b) => blockOf(b, width, height, confidence)), confidence };
+}
+
 export function paddleBlocks(result: DocumentResult, width: number, height: number): Block[] {
-  return result.blocks.map((b) => blockOf(b, width, height));
+  return paddleBlocksWithConfidence(result, width, height).blocks;
 }

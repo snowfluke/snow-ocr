@@ -59,7 +59,7 @@ for (const t of [Infinity, 0.999, 0.995, 0.99, 0.98, 0.97, 0.95, 0.9, 0]) {
     if (md === undefined) {
       const blocks = p.rotated || t === Infinity ? p.blocks! : route(p.blocks!, p.indra!, t, count, p.ocria);
       if (p.rotated || t === Infinity) for (const b of p.blocks!) if ("lines" in b) for (const l of b.lines) { const k = l.segments.filter((s) => s.kind === "text").length; count.all += k; count.paddle += k; }
-      md = toMarkdown(fusePage({ blocks, rotated: p.rotated!, indra: p.indra! }));
+      md = toMarkdown(fusePage({ blocks, rotated: p.rotated!, indra: p.indra!, paddleConfidence: new Map() }));
     }
     const s = scorePage(md, p.it.reference, p.it.reference_extra);
     if (!s) continue;

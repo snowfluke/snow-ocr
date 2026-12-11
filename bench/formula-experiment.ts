@@ -59,7 +59,7 @@ for (const variant of ["off", "A", "B"]) {
       // B: Indra's inline math lines count toward a math page (two dummy formulas, removed before rendering).
       const indraMath = indra.filter((l) => l.text.includes("$")).length;
       if (variant === "B" && !rotated && indraMath >= 2) blocks = [DUMMY, DUMMY, ...blocks];
-      md = toMarkdown(fusePage({ blocks, rotated, indra }).filter((b) => b !== DUMMY && !(b.kind === "formula" && b.latex === "")));
+      md = toMarkdown(fusePage({ blocks, rotated, indra, paddleConfidence: new Map() }).filter((b) => b !== DUMMY && !(b.kind === "formula" && b.latex === "")));
     }
     const s = scorePage(md, it.reference, it.reference_extra);
     if (!s) continue;

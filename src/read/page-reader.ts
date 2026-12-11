@@ -5,7 +5,7 @@ import type { IndraOcrService, Page as IndraPage } from "ppu-indra-ocr";
 import type { DocumentResult, PaddleOcrService } from "ppu-paddle-ocr";
 import type { ReadMode } from "../device/profile.ts";
 import { uprightTurn, indraBlocks, indraPlacedLines, medianLineHeight, MIN_TILT_DEGREES, openIndra, TINY_PRINT_PX, untilted, upscale } from "../engines/indra.ts";
-import { lazyStages, openPaddle, paddleBlocks, stagesOf, type PaddleStages } from "../engines/paddle.ts";
+import { lazyStages, openPaddle, paddleBlocksWithConfidence, stagesOf, type PaddleStages } from "../engines/paddle.ts";
 import { installIndraAssist, type AssistedPaddle } from "../engines/indra-assist.ts";
 import { DENSE_LONG_SIDE, hasMergedLines, withDetectorSide } from "../engines/dense-print.ts";
 import { FLATTENING, flattenIfBent } from "./page-curl.ts";
@@ -150,7 +150,8 @@ async function fusedBlocks(e: Extract<Engines, { mode: "document" }>, canvas: Ca
   timings.paddle = since(t);
 
   t = performance.now();
-  const blocks = fusePage({ blocks: paddleBlocks(paddle, canvas.width, canvas.height), rotated: paddle.rotation !== 0, indra: indraLines });
+  const read = paddleBlocksWithConfidence(paddle, canvas.width, canvas.height);
+  const blocks = fusePage({ blocks: read.blocks, rotated: paddle.rotation !== 0, indra: indraLines, paddleConfidence: read.confidence });
   timings.fusion = since(t);
   return { blocks, rotation: paddle.rotation };
 }

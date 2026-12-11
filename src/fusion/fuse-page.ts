@@ -5,7 +5,7 @@
 // than the noise between the two halves of the pages.
 import { splitInlineMath } from "../page/segments.ts";
 import { repairSegment } from "../page/text-repairs.ts";
-import type { Block } from "../page/types.ts";
+import type { Block, Segment } from "../page/types.ts";
 import { boundingRect } from "./geometry.ts";
 import { partnerLine, type PlacedLine } from "./match-lines.ts";
 import { MATH_PAGE_MIN_FORMULAS, splitMathVariables } from "./math-variables.ts";
@@ -18,7 +18,18 @@ export type FusionInput = {
   rotated: boolean;
   /** Indra's lines, with inline math as `$...$`. */
   indra: readonly PlacedLine[];
+  /** Paddle's recognizer confidence of its text segments; a segment Indra's reading kept carries Indra's. */
+  paddleConfidence: ReadonlyMap<Segment, number>;
 };
+
+/**
+ * A line of one text segment that Paddle's recognizer read below this
+ * confidence takes Indra's reading instead. On degraded scans Paddle reads
+ * worse than Indra ("coetboisãa" for "contribuirán"); lines Indra kept come
+ * back at Indra's own confidence, which is 0.90 or more, so they never fall
+ * below it (bench/RESULTS.md, "Paddle confidence floor").
+ */
+export const PADDLE_MIN_CONFIDENCE = 0.9;
 
 /** A line that Indra read with at least one closed `$...$`. */
 const INLINE_MATH = /\$[^$]+\$/;
@@ -40,20 +51,26 @@ function formulaCount(blocks: readonly Block[], indra: readonly PlacedLine[]): n
   return n;
 }
 
-export function fusePage({ blocks, rotated, indra }: FusionInput): Block[] {
+export function fusePage({ blocks, rotated, indra, paddleConfidence }: FusionInput): Block[] {
   const mathPage = formulaCount(blocks, indra) >= MATH_PAGE_MIN_FORMULAS;
   const canCompare = !rotated && indra.length > 0;
   return blocks.map((block) => {
     if (!("lines" in block)) return block;
     let lines = block.lines;
 
-    // 1. Word breaks: Indra's breaks replace Paddle's when the characters match.
+    // 1. A line of one text segment that Paddle was unsure of takes Indra's
+    // reading, unless Indra's has a `$`. Other lines: Indra's word breaks
+    // replace Paddle's when the characters match.
     if (canCompare) {
       lines = lines.map((line) => ({
         segments: line.segments.map((s) => {
           if (s.kind !== "text") return s;
           const partner = partnerLine(s.box, indra);
-          return partner ? { ...s, text: fixWordBreaks(s.text, partner.text) } : s;
+          if (!partner) return s;
+          // A segment with no confidence did not come from Paddle's recognizer: no floor.
+          const conf = paddleConfidence.get(s);
+          const unsure = line.segments.length === 1 && conf !== undefined && conf < PADDLE_MIN_CONFIDENCE && !partner.text.includes("$");
+          return { ...s, text: unsure ? partner.text : fixWordBreaks(s.text, partner.text) };
         }),
       }));
     }

@@ -2219,7 +2219,9 @@ with the step off, so that is the machine. The step took 9.3 s of the 43
 pages' 158.6 s (5.8%, 216 ms a page); 43 of 853 fused pages have such a
 block, so it is about 0.3% of the fused pages' time. The gain rests on two pages of one set, as the dense-print
 rule rests on `protest`: it is a repair of one kind of miss, not a general
-gain. The full sets on NakaNino are still to run.
+gain. Neither page is among the site's 40 ParseBench sample pages, and the
+site scores 102 of the 112 local scans, so the gain on the site is unknown.
+The full sets on NakaNino are still to run.
 
 Not covered: a block with no line of any block in it is found too, but a
 paragraph that the layout does not mark is not; and a page that Indra reads
@@ -2234,7 +2236,11 @@ The projection of 2026-12-11 is 0.9354 against Unlimited-OCR-2's 0.9377, 3.5
 page-points short. This section splits what is left into a part that is a
 reference convention, a part that is the recognizers, and a part that rules
 can reach. All numbers come from the saved runs (`r5-*`, `d1-*`, `f1-*`) and
-from short reads on the Mac. No page of the final half was read.
+from short reads on the Mac. No build read a page of the final half. One
+script's filter for the final half matched no page at first, so it printed
+one set of means over the site's published outputs on its 73 OmniDocBench
+sample pages, 24 of which are in the final half; no page, word or per-page
+score of them was shown. The figures below are computed without those 24.
 
 ### ParseBench: headers and footers by document type
 
@@ -2301,7 +2307,8 @@ it caps a correct reading near 0.96, which is where the best models stand on
 simple text (0.9592 and 0.9492 on the site). snow-ocr prints these words. A
 rule that leaves them out only where the reference lacks them would tell the
 datasets apart; leaving them out everywhere costs the sample's OmniDocBench
-pages 0.0316 a page (0.9571 to 0.9255) and its DocParsingBench pages 0.0219.
+pages 0.0348 a page (0.9568 to 0.9220 on the 47 scored sample pages outside
+the final half) and its DocParsingBench pages 0.0219 (0.8958 to 0.8739).
 This is a fact for Benchmars: taking one-character words out of the outputs
 on the ParseBench pages would repair it.
 

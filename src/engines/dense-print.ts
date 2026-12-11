@@ -7,16 +7,15 @@
 import type { Canvas } from "@napi-rs/canvas";
 import type { IndraOcrService, Page as IndraPage } from "ppu-indra-ocr";
 
-/** The detector's long side for a page whose lines merge at the model's own side. */
+/**
+ * The detector's long side for a page whose lines merge at the model's own
+ * side. ppu-indra-ocr takes it per call (`detLongSide`, since 0.3.2,
+ * PT-Perkasa-Pilar-Utama/ppu-indra-ocr#35).
+ */
 export const DENSE_LONG_SIDE = 1536;
 
 /** A detector box in the detector's input pixels: x0, y0, x1, y1, score. */
 type DetBox = readonly number[];
-
-/** The part of ppu-indra-ocr's IndraPipeline used here. Its own type marks `longSide` read-only. */
-type DetectorPipeline = { longSide: number; detectAt(gray: unknown, longSide: number): Promise<{ boxes: DetBox[] }> };
-
-const pipelineOf = (indra: IndraOcrService) => indra.pipeline as unknown as DetectorPipeline;
 
 /**
  * Lines merged at the smaller side when the larger side finds this many times
@@ -74,28 +73,9 @@ export const MIN_LINE_OVERLAP = 0.02;
 /** Runs Indra's detector on `canvas` at its own side and at DENSE_LONG_SIDE, and compares the two. */
 export async function hasMergedLines(indra: IndraOcrService, canvas: Canvas, page: IndraPage): Promise<boolean> {
   if (overlapShare(page.lines.map((l) => l.box)) < MIN_LINE_OVERLAP) return false;
-  const pipeline = pipelineOf(indra);
   const gray = await indra.toGray(canvas as never);
-  const atDefault = await pipeline.detectAt(gray, pipeline.longSide);
-  const atDense = await pipeline.detectAt(gray, DENSE_LONG_SIDE);
+  // Single passes, not `detect`: its second pass for small text would hide the merge.
+  const atDefault = await indra.pipeline.detectAt(gray, indra.pipeline.longSide);
+  const atDense = await indra.pipeline.detectAt(gray, DENSE_LONG_SIDE);
   return linesMerged(atDefault.boxes, atDense.boxes);
-}
-
-/**
- * Runs `read` with Indra's detector at `longSide`, then restores the model's
- * side. (ponytail: sets a field of ppu-indra-ocr's pipeline, which is safe only
- * because one Indra service reads one page at a time: the worker and
- * SnowOcrService queue their jobs, and recognizePdfStream awaits each page. A
- * detector-side option in ppu-indra-ocr, or its larger pass starting on merged
- * lines, would replace it: PT-Perkasa-Pilar-Utama/ppu-indra-ocr#35.)
- */
-export async function withDetectorSide<T>(indra: IndraOcrService, longSide: number, read: () => Promise<T>): Promise<T> {
-  const pipeline = pipelineOf(indra);
-  const own = pipeline.longSide;
-  pipeline.longSide = longSide;
-  try {
-    return await read();
-  } finally {
-    pipeline.longSide = own;
-  }
 }

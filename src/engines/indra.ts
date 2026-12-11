@@ -62,6 +62,15 @@ export const MIN_TILT_DEGREES = 1;
  */
 export type LineBox = readonly [x0: number, y0: number, x1: number, y1: number, score: number];
 
+/**
+ * Indra's detector boxes of `canvas`, read at a long side of `detLongSide`:
+ * the model's own when undefined, DENSE_LONG_SIDE on a page whose lines merge
+ * (dense-print.ts).
+ */
+export async function detectLines(indra: IndraOcrService, canvas: Canvas, detLongSide: number | undefined): Promise<LineBox[]> {
+  return indra.pipeline.detect(await indra.toGray(canvas as never), detLongSide);
+}
+
 /** `canvas` turned back by Indra's measured tilt (`skew`, degrees), on white, grown to hold the whole page. */
 export async function untilted(canvas: Canvas, skew: number): Promise<Canvas> {
   const r = (-skew * Math.PI) / 180, cos = Math.abs(Math.cos(r)), sin = Math.abs(Math.sin(r));

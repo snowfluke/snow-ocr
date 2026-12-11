@@ -1597,6 +1597,12 @@ and 13.5 after (pool of 5).
 (NakaNino before, the Mac after), so the two ratios do not compare; its time
 one page at a time is not measured.
 
+ppu-indra-ocr 0.3.2 takes the detector's long side per call
+(`detLongSide`, PT-Perkasa-Pilar-Utama/ppu-indra-ocr#35), so `src` no
+longer sets a field of its pipeline. With 0.3.2 the 86 previews and the 3
+ParseBench pages that take the rule give the same Markdown as with 0.3.1
+(Mac, document mode).
+
 ### Fused route on scans: no page signal found
 
 Paddle's recognizer reads degraded print worse than Indra (`lowq`: Indra

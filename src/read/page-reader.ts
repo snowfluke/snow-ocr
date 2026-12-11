@@ -4,10 +4,10 @@ import { createCanvas, type Canvas } from "@napi-rs/canvas";
 import type { IndraOcrService, Page as IndraPage } from "ppu-indra-ocr";
 import type { DocumentResult, PaddleOcrService } from "ppu-paddle-ocr";
 import type { ReadMode } from "../device/profile.ts";
-import { uprightTurn, indraBlocks, indraPlacedLines, medianLineHeight, MIN_TILT_DEGREES, openIndra, TINY_PRINT_PX, untilted, upscale } from "../engines/indra.ts";
+import { detectLines, uprightTurn, indraBlocks, indraPlacedLines, medianLineHeight, MIN_TILT_DEGREES, openIndra, TINY_PRINT_PX, untilted, upscale } from "../engines/indra.ts";
 import { lazyStages, openPaddle, paddleBlocksWithConfidence, stagesOf, type PaddleStages } from "../engines/paddle.ts";
 import { installIndraAssist, type AssistedPaddle } from "../engines/indra-assist.ts";
-import { DENSE_LONG_SIDE, hasMergedLines, withDetectorSide } from "../engines/dense-print.ts";
+import { DENSE_LONG_SIDE, hasMergedLines } from "../engines/dense-print.ts";
 import { FLATTENING, flattenIfBent } from "./page-curl.ts";
 import { indraIsEnough } from "./page-route.ts";
 import type { EngineSession, GpuProvider } from "../engines/session.ts";
@@ -95,24 +95,26 @@ export async function readPage(e: Engines, input: Canvas, paddleResult?: Documen
   t = performance.now();
   const dense = await hasMergedLines(e.indra, canvas, indra);
   timings.denseCheck = since(t);
-  if (!dense) return readUpright(e, canvas, indra, paddleResult, tilt, t0, timings);
-  return withDetectorSide(e.indra, DENSE_LONG_SIDE, async () => {
-    t = performance.now();
-    const denseIndra = await e.indra.convert(canvas as never);
-    timings.indraDense = since(t);
-    return readUpright(e, canvas, denseIndra, paddleResult, tilt, t0, timings);
-  });
+  if (!dense) return readUpright(e, canvas, indra, paddleResult, tilt, t0, timings, undefined);
+  t = performance.now();
+  const denseIndra = await e.indra.convert(canvas as never, { detLongSide: DENSE_LONG_SIDE });
+  timings.indraDense = since(t);
+  return readUpright(e, canvas, denseIndra, paddleResult, tilt, t0, timings, DENSE_LONG_SIDE);
 }
 
-/** The rest of readPage, on a page that is upright and flat. */
-async function readUpright(e: Engines, canvas: Canvas, indra: IndraPage, paddleResult: DocumentResult | undefined, tilt: number, t0: number, timings: Record<string, number>): Promise<Page> {
+/**
+ * The rest of readPage, on a page that is upright and flat. `detLongSide` is
+ * the long side Indra's detector reads the page at in every step: undefined
+ * for the model's own, DENSE_LONG_SIDE on dense print.
+ */
+async function readUpright(e: Engines, canvas: Canvas, indra: IndraPage, paddleResult: DocumentResult | undefined, tilt: number, t0: number, timings: Record<string, number>, detLongSide: number | undefined): Promise<Page> {
   let t: number;
   const { width, height } = canvas;
 
   if (medianLineHeight(indra) < TINY_PRINT_PX) {
     t = performance.now();
     const big = await upscale(canvas, 2);
-    const bigIndra = await e.indra.convert(big as never);
+    const bigIndra = await e.indra.convert(big as never, { detLongSide });
     timings.indraUpscaled = since(t);
     // ponytail: a PDF page arrives with Paddle's reading at PDF_DPI, so small
     // print there stays with Indra alone; rendering that page at twice the DPI
@@ -126,7 +128,7 @@ async function readUpright(e: Engines, canvas: Canvas, indra: IndraPage, paddleR
     // alone, keeps Paddle's figure rule: on the 94 DocParsingBench
     // manufacturing SOPs, drawings and charts whose text the reference leaves
     // out (bench/RESULTS.md, "Small print fused").
-    const fused = await fusedBlocks(e, big, bigIndra, undefined, timings);
+    const fused = await fusedBlocks(e, big, bigIndra, undefined, timings, detLongSide);
     timings.total = since(t0);
     return { blocks: scaledBlocks(fused.blocks, 1 / 2), markdown: toMarkdown(fused.blocks), source: "fusion-upscaled", rotation: fused.rotation + tilt, width, height, timings };
   }
@@ -134,19 +136,19 @@ async function readUpright(e: Engines, canvas: Canvas, indra: IndraPage, paddleR
     timings.total = since(t0);
     return indraPage(indra, "indra", 1, tilt, width, height, timings);
   }
-  const fused = await fusedBlocks(e, canvas, indra, paddleResult, timings);
+  const fused = await fusedBlocks(e, canvas, indra, paddleResult, timings, detLongSide);
   timings.total = since(t0);
   return { blocks: fused.blocks, markdown: toMarkdown(fused.blocks), source: "fusion", rotation: fused.rotation + tilt, width, height, timings };
 }
 
 /** Paddle's blocks with each line checked against Indra's, in the pixels of `canvas`. */
-async function fusedBlocks(e: Extract<Engines, { mode: "document" }>, canvas: Canvas, indra: IndraPage, paddleResult: DocumentResult | undefined, timings: Record<string, number>): Promise<{ blocks: Block[]; rotation: number }> {
+async function fusedBlocks(e: Extract<Engines, { mode: "document" }>, canvas: Canvas, indra: IndraPage, paddleResult: DocumentResult | undefined, timings: Record<string, number>, detLongSide: number | undefined): Promise<{ blocks: Block[]; rotation: number }> {
   // Indra's detector boxes go to Paddle, so Paddle does not detect the lines again.
-  const boxes = !paddleResult ? await e.indra.detect(canvas as never) : [];
+  const boxes = !paddleResult ? await detectLines(e.indra, canvas, detLongSide) : [];
 
   let t = performance.now();
   const indraLines = indraPlacedLines(indra);
-  const paddle = paddleResult ?? (await e.assisted(canvas, { lines: indraLines, boxes }));
+  const paddle = paddleResult ?? (await e.assisted(canvas, { lines: indraLines, boxes, detLongSide }));
   timings.paddle = since(t);
 
   t = performance.now();

@@ -8,7 +8,7 @@
         "@embedpdf/pdfium": "^2.15.1",
         "@napi-rs/canvas": "^1.2.1",
         "onnxruntime-node": "1.31.1",
-        "ppu-indra-ocr": "0.3.1",
+        "ppu-indra-ocr": "0.3.2",
         "ppu-paddle-ocr": "6.11.0",
       },
       "devDependencies": {
@@ -163,7 +163,7 @@
 
     "playwright-core": ["playwright-core@1.65.2", "", { "bin": { "playwright-core": "cli.js" } }, "sha512-aHu9F46Mx5ha9iiB+VLZMUUtex3PBw4am9MHptc0IXaJhz++6YXsH96eEyThwCwMkIUiB8TdZcwXqnb3xKDzmA=="],
 
-    "ppu-indra-ocr": ["ppu-indra-ocr@0.3.1", "", { "dependencies": { "ppu-ocv": "^4.0.1" }, "peerDependencies": { "@embedpdf/pdfium": "^2.15.1", "@shopify/react-native-skia": ">=1.0.0", "onnxruntime-node": "^1.23.2", "onnxruntime-react-native": "^1.24.1", "onnxruntime-web": "^1.23.2" }, "optionalPeers": ["@embedpdf/pdfium", "@shopify/react-native-skia", "onnxruntime-node", "onnxruntime-react-native", "onnxruntime-web"], "bin": { "ppu-indra-ocr": "cli/index.js" } }, "sha512-vc2vt31P4Y/Y8F5JLUrBc0GW2gUzOQ464XQo5bwnaCsOFfp9mIwtZQHTNmttNGO4d2a0mOwnQXcUXtE5JdYnNg=="],
+    "ppu-indra-ocr": ["ppu-indra-ocr@0.3.2", "", { "dependencies": { "ppu-ocv": "^4.0.1" }, "peerDependencies": { "@embedpdf/pdfium": "^2.15.1", "@shopify/react-native-skia": ">=1.0.0", "onnxruntime-node": "^1.23.2", "onnxruntime-react-native": "^1.24.1", "onnxruntime-web": "^1.23.2" }, "optionalPeers": ["@embedpdf/pdfium", "@shopify/react-native-skia", "onnxruntime-node", "onnxruntime-react-native", "onnxruntime-web"], "bin": { "ppu-indra-ocr": "cli/index.js" } }, "sha512-eor5AHLWbOhvzqt6AzYLdcEjf51nxLT0JTiRwQv/7UHjLHeowvZkDMXaanfi4NI7J6Q746lVnvxVyWKcoQBT0A=="],
 
     "ppu-ocria-nano": ["ppu-ocria-nano@0.2.0", "", { "dependencies": { "bidi-js": "^1.1.0", "ppu-ocv": "^4.0.1" }, "peerDependencies": { "@shopify/react-native-skia": ">=1.0.0", "onnxruntime-node": "^1.23.2", "onnxruntime-react-native": "^1.24.1", "onnxruntime-web": "^1.23.2" }, "optionalPeers": ["@shopify/react-native-skia", "onnxruntime-node", "onnxruntime-react-native", "onnxruntime-web"], "bin": { "ppu-ocria-nano": "cli/index.js" } }, "sha512-EPq15uPomeG0oBYEVOC5vs7Fnwp77EATGYZWqKLJJ+AkrKFUbaUZ0IcARgMHQNQ4VpCRokM26IFif/WCMmIbgg=="],
 

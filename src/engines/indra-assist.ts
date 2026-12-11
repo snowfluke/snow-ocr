@@ -16,7 +16,7 @@ import type { Canvas } from "@napi-rs/canvas";
 import type { DocumentResult, DocumentTextLine, FormulaContext, PaddleOcrService, TextLinesContext } from "ppu-paddle-ocr";
 import { intervalIou, type Rect } from "../fusion/geometry.ts";
 import type { PlacedLine } from "../fusion/match-lines.ts";
-import type { LineBox } from "./indra.ts";
+import { detectLines, type LineBox } from "./indra.ts";
 
 /** A box in Paddle's form, in pixels of the page Paddle is reading. */
 export type PaddleBox = { x: number; y: number; width: number; height: number };
@@ -70,6 +70,8 @@ export type IndraReading = {
   lines: readonly PlacedLine[];
   /** Indra's detector boxes on the same image. */
   boxes: readonly LineBox[];
+  /** The detector long side the page is read at; undefined for the model's own (dense-print.ts). */
+  detLongSide: number | undefined;
 };
 
 /** Reads a page with Paddle's document pipeline, helped by what Indra read. */
@@ -108,7 +110,7 @@ async function textLinesOf(page: TextLinesContext, indra: IndraOcrService, given
   // pass finds no lines there; the page reader's boxes still have them. So they
   // are reused only when nothing was painted.
   const reuse = page.sameFrame && page.formulasRead.length === 0;
-  const boxes: readonly LineBox[] = reuse ? given.boxes : await indra.detect(page.canvas as never);
+  const boxes: readonly LineBox[] = reuse ? given.boxes : await detectLines(indra, page.canvas as never, given.detLongSide);
   const painted = page.formulasRead.map(rectOf);
   return boxes.map(([x0, y0, x1, y1]) => {
     const box = paddleBoxOf([x0, y0, x1, y1], page.canvas.width, page.canvas.height);

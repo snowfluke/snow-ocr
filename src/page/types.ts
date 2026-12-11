@@ -51,7 +51,12 @@ export type Page = {
   rotation: number;
   /**
    * Page size in pixels, which every box refers to: the page as read, after a
-   * tilt was straightened (then larger than the input image).
+   * tilt was straightened (then larger than the input image). In document
+   * mode a page given lying a quarter turn is read upright, so its width and
+   * height are those of the upright page.
+   * ponytail: in quick mode such a page reports the size as given while its
+   * boxes are on the upright page Indra read; turning the canvas there too,
+   * as readPage does in document mode, would clear it.
    */
   width: number;
   height: number;

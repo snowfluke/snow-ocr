@@ -1606,3 +1606,28 @@ pages from OmniDocBench pages where fusion gains: Indra's mean line
 confidence, its unsure and low-confidence shares, and the share of pure
 white among light pixels (scans: median 0.917; OmniDocBench originals
 0.934).
+
+### Headers, footers and page numbers in the Markdown (not adopted)
+
+ParseBench's reference counts page headers, footers and page numbers;
+DocParsingBench's leaves them out; OmniDocBench puts them in
+`reference_extra`. snow-ocr leaves them out (`leftOutOfMarkdown`,
+`src/page/markdown.ts`; Indra's `furniture` option off). Both switched on,
+NakaNino, document mode, against the dense-print runs:
+
+| Set | Before | After | Page-points | Pages up / down |
+|---|---|---|---|---|
+| ParseBench, 461 | 0.8802 (0.8776/0.8827) | 0.8963 (0.8923/0.9004) | +7.44 | 186 / 3 |
+| DocParsingBench, 379 | 0.9229 (0.9165/0.9293) | 0.9075 (0.9040/0.9110) | -5.84 | 11 / 224 |
+| 85 originals | 0.9608 | 0.9609 | +0.01 | 2 / 1 |
+| 175 held-out | 0.9418 | 0.9423 | +0.09 | 10 / 6 |
+
+By route, ParseBench gains on Indra-alone pages (+3.51) and fused pages
+(+3.93); DocParsingBench loses on all three: Indra alone -0.79, fused
+-0.92, small print fused -4.14 (the SOPs' document-control headers). No
+route separates the two conventions. At the site's page counts:
+ParseBench 7.44 x 420/461 = +6.78, DocParsingBench -5.84 x 390/379 =
+-6.01, OmniDocBench 0.10 x 755/260 = +0.29; net +1.06 page-points
+(+0.0007 F1). Leaving headers out only on small-print pages would net
+about +5.3, but only DocParsingBench has such pages, so that rule would be
+fitted to one dataset's convention.

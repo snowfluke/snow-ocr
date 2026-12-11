@@ -1,10 +1,10 @@
 // Downloads files of a Hugging Face dataset into a folder, checking each
 // file's size, and its SHA-256 when Hugging Face stores it in LFS. Files
 // already present with the right size are skipped, so a stopped run resumes.
-// Usage: bun bench/fetch-hf.ts <owner/dataset> <dest-dir> [path-prefix...]
+// Usage: bun bench/fetch-hf.ts <owner/dataset> <dest-dir> [path-prefix | @file-with-paths ...]
 // (throwaway data script)
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
 type TreeEntry = { type: "file" | "directory"; path: string; size: number; lfs?: { oid: string; size: number } };
@@ -25,7 +25,10 @@ async function tree(): Promise<TreeEntry[]> {
   return out;
 }
 
-const files = (await tree()).filter((e) => e.type === "file" && (prefixes.length === 0 || prefixes.some((p) => e.path.startsWith(p))));
+// A prefix written @<file> names a file with one path per line; those paths must match in full.
+const listed = new Set(prefixes.filter((p) => p.startsWith("@")).flatMap((p) => readFileSync(p.slice(1), "utf8").split("\n").filter(Boolean)));
+const plain = prefixes.filter((p) => !p.startsWith("@"));
+const files = (await tree()).filter((e) => e.type === "file" && (prefixes.length === 0 || listed.has(e.path) || plain.some((p) => e.path.startsWith(p))));
 const total = files.reduce((a, f) => a + f.size, 0);
 console.log(`${repo}: ${files.length} files, ${(total / 2 ** 20).toFixed(1)} MiB`);
 

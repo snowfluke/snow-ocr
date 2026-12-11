@@ -7,6 +7,12 @@
 //             the way Benchmars builds them (equal word bags on 86 of 86
 //             pages). Images: opendatalab/OmniDocBench images/ on Hugging Face,
 //             into bench/data/img-heldout (the file names are printed).
+//   rest      bench/data/odb-dev.en.json and odb-final.en.json: the other
+//             494 English OmniDocBench pages, halved per source type by a
+//             fixed seed. Look at the development half only; score the
+//             final half once per release candidate. Images: the files
+//             listed in bench/data/odb-rest-files.txt, with
+//             `bun bench/fetch-hf.ts opendatalab/OmniDocBench bench/data/odb-rest @bench/data/odb-rest-files.txt`.
 //   parsebench  bench/data/parsebench.en.json: ParseBench's text pages
 //             (llamaindex/ParseBench docs/text) whose reference words are all in
 //             the Latin script, 467 of 506. The reference is the page's
@@ -27,7 +33,7 @@
 //             130 DocUNet photo crops (bench/data/docunet/crop/crop); the
 //             reference of each is snow-ocr's reading of its document's scan.
 //
-// Usage: bun bench/make-page-sets.ts heldout | parsebench | docparsingbench | docunet-scan | docunet-photo <folder>
+// Usage: bun bench/make-page-sets.ts heldout | rest | parsebench | docparsingbench | docunet-scan | docunet-photo <folder>
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { words } from "./benchmars-score.ts";
@@ -90,6 +96,42 @@ async function heldout(): Promise<void> {
   for (const it of items) console.log(it.input.src);
 }
 
+/** Source types beyond the seven of the held-out set. */
+const OTHER_SOURCES: Record<string, string> = { research_report: "Research report", note: "Handwritten notes" };
+const REST_SEED = 20261211;
+
+/**
+ * The English OmniDocBench pages that are in neither the 86 Benchmars pages
+ * nor the held-out 175, split once by seed into two halves per source type:
+ * `odb-dev.en.json` to look at, `odb-final.en.json` to score once per release
+ * candidate. The split depends only on OmniDocBench.json and the seed, so it
+ * was fixed before any of these images was fetched.
+ */
+async function rest(): Promise<void> {
+  const all: OmniPage[] = JSON.parse(readFileSync(path.join(DATA, "omnidocbench", "OmniDocBench.json"), "utf8"));
+  const used = new Set((await loadBench()).items.map((it) => stem(it.input.src)));
+  for (const it of JSON.parse(readFileSync(path.join(DATA, "heldout.en.json"), "utf8")).samples.items) used.add(stem(it.input.src));
+  const pool = all.filter((p) => p.page_info.page_attribute?.language === "english" && !used.has(stem(p.page_info.image_path)));
+  const random = seeded(REST_SEED);
+  type Item = { id: string; input: { src: string }; tags: { source: string; layout: string }; reference: string; reference_extra: string; outputs: Record<string, never> };
+  const dev: Item[] = [], final: Item[] = [];
+  for (const source of [...new Set(pool.map((p) => p.page_info.page_attribute?.data_source ?? ""))].sort()) {
+    const pages = pool.filter((p) => (p.page_info.page_attribute?.data_source ?? "") === source).sort((a, b) => a.page_info.image_path.localeCompare(b.page_info.image_path));
+    for (let i = pages.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [pages[i], pages[j]] = [pages[j]!, pages[i]!];
+    }
+    pages.forEach((p, i) => {
+      const item: Item = { id: stem(p.page_info.image_path), input: { src: p.page_info.image_path }, tags: { source: SOURCES[source] ?? OTHER_SOURCES[source] ?? source, layout: p.page_info.page_attribute?.layout ?? "" }, ...referencesOf(p), outputs: {} };
+      (i % 2 === 0 ? dev : final).push(item);
+    });
+  }
+  await write("odb-dev.en.json", dev);
+  await write("odb-final.en.json", final);
+  await Bun.write(path.join(DATA, "odb-rest-files.txt"), [...dev, ...final].map((it) => `images/${it.input.src}`).join("\n") + "\n");
+  console.log(`rest: ${dev.length} development pages, ${final.length} final pages; the image list is bench/data/odb-rest-files.txt`);
+}
+
 async function docunetScan(): Promise<void> {
   const items = Array.from({ length: 65 }, (_, i) => ({ id: `docunet-scan-${i + 1}`, input: { src: `${i + 1}.png` }, tags: { source: "scan", layout: "" }, reference: "none", reference_extra: "", outputs: {} }));
   await write("docunet-scan.json", items);
@@ -147,8 +189,9 @@ async function docparsingbench(): Promise<void> {
 
 const [set, arg] = process.argv.slice(2);
 if (set === "heldout") await heldout();
+else if (set === "rest") await rest();
 else if (set === "parsebench") await parsebench();
 else if (set === "docparsingbench") await docparsingbench();
 else if (set === "docunet-scan") await docunetScan();
 else if (set === "docunet-photo" && arg) await docunetPhoto(arg);
-else throw new Error("usage: bun bench/make-page-sets.ts heldout | parsebench | docparsingbench | docunet-scan | docunet-photo <scan output folder>");
+else throw new Error("usage: bun bench/make-page-sets.ts heldout | rest | parsebench | docparsingbench | docunet-scan | docunet-photo <scan output folder>");

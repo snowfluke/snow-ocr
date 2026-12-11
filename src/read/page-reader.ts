@@ -9,7 +9,8 @@ import { lazyStages, openPaddle, paddleBlocksWithConfidence, stagesOf, type Padd
 import { installIndraAssist, type AssistedPaddle } from "../engines/indra-assist.ts";
 import { DENSE_LONG_SIDE, hasMergedLines } from "../engines/dense-print.ts";
 import { FLATTENING, flattenIfBent } from "./page-curl.ts";
-import { indraIsEnough } from "./page-route.ts";
+import { indraIsEnough, paddleCannotRead } from "./page-route.ts";
+import { QUARTER, turnedIfSideways } from "./sideways.ts";
 import type { EngineSession, GpuProvider } from "../engines/session.ts";
 import { fusePage } from "../fusion/fuse-page.ts";
 import { tidyIndraMarkdown, toMarkdown } from "../page/markdown.ts";
@@ -62,6 +63,21 @@ export async function readPage(e: Engines, input: Canvas, paddleResult?: Documen
   let indra = await e.indra.convert(input as never);
   timings.indra = since(t);
 
+  // Print set sideways on a page Indra reads as upright (sideways.ts): the
+  // page is turned a quarter, and every step below reads the turned page. A
+  // PDF page Paddle has read stays as given, because Paddle's reading is on it.
+  let quarter = 0;
+  t = performance.now();
+  const turned = paddleResult ? null : await turnedIfSideways(e.indra, input, indra);
+  timings.sidewaysCheck = since(t);
+  if (turned) {
+    t = performance.now();
+    input = turned;
+    indra = await e.indra.convert(input as never);
+    quarter = uprightTurn(QUARTER);
+    timings.indraTurned = since(t);
+  }
+
   // A bent photo is flattened before the rest reads it (page-curl.ts). If it
   // is not flattened, a page turned a quarter stays as given for Paddle's
   // orientation classifier. A PDF page arrives with Paddle's reading already done.
@@ -95,11 +111,15 @@ export async function readPage(e: Engines, input: Canvas, paddleResult?: Documen
   t = performance.now();
   const dense = await hasMergedLines(e.indra, canvas, indra);
   timings.denseCheck = since(t);
-  if (!dense) return readUpright(e, canvas, indra, paddleResult, tilt, t0, timings, undefined);
-  t = performance.now();
-  const denseIndra = await e.indra.convert(canvas as never, { detLongSide: DENSE_LONG_SIDE });
-  timings.indraDense = since(t);
-  return readUpright(e, canvas, denseIndra, paddleResult, tilt, t0, timings, DENSE_LONG_SIDE);
+  let detLongSide: number | undefined;
+  if (dense) {
+    t = performance.now();
+    detLongSide = DENSE_LONG_SIDE;
+    indra = await e.indra.convert(canvas as never, { detLongSide });
+    timings.indraDense = since(t);
+  }
+  const page = await readUpright(e, canvas, indra, paddleResult, tilt, t0, timings, detLongSide);
+  return quarter ? { ...page, rotation: (page.rotation + quarter) % 360 } : page;
 }
 
 /**
@@ -119,7 +139,7 @@ async function readUpright(e: Engines, canvas: Canvas, indra: IndraPage, paddleR
     // ponytail: a PDF page arrives with Paddle's reading at PDF_DPI, so small
     // print there stays with Indra alone; rendering that page at twice the DPI
     // for Paddle would give it the same fusion.
-    if (e.mode === "quick" || paddleResult) {
+    if (e.mode === "quick" || paddleResult || paddleCannotRead(bigIndra)) {
       timings.total = since(t0);
       return indraPage(bigIndra, "indra-upscaled", 2, tilt, width, height, timings);
     }
@@ -132,7 +152,7 @@ async function readUpright(e: Engines, canvas: Canvas, indra: IndraPage, paddleR
     timings.total = since(t0);
     return { blocks: scaledBlocks(fused.blocks, 1 / 2), markdown: toMarkdown(fused.blocks), source: "fusion-upscaled", rotation: fused.rotation + tilt, width, height, timings };
   }
-  if (e.mode === "quick" || (!paddleResult && indraIsEnough(indra))) {
+  if (e.mode === "quick" || (!paddleResult && (indraIsEnough(indra) || paddleCannotRead(indra)))) {
     timings.total = since(t0);
     return indraPage(indra, "indra", 1, tilt, width, height, timings);
   }

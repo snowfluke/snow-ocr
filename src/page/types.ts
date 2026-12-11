@@ -35,8 +35,8 @@ export type Block = HeadingBlock | TextBlock | TableBlock | FormulaBlock | CodeB
  * How the page was read:
  * - `fusion`: Paddle layout and lines, each line checked against Indra.
  * - `fusion-upscaled`: the same, on the page drawn at twice its size, because the print is too small for Paddle's layout.
- * - `indra-upscaled`: print too small for the layout pipeline, read by Indra alone at twice the size (quick mode, and PDF pages Paddle has read).
- * - `indra`: quick mode.
+ * - `indra-upscaled`: print too small for the layout pipeline, read by Indra alone at twice the size (quick mode, PDF pages Paddle has read, and scripts Paddle's recognizer cannot read).
+ * - `indra`: Indra's reading alone: quick mode, a page Indra reads as well as the fusion would, or a page in a script Paddle's recognizer cannot read.
  * - `text-layer`: a PDF's own text.
  */
 export type PageSource = "fusion" | "fusion-upscaled" | "indra-upscaled" | "indra" | "text-layer";

@@ -1607,7 +1607,7 @@ confidence, its unsure and low-confidence shares, and the share of pure
 white among light pixels (scans: median 0.917; OmniDocBench originals
 0.934).
 
-### Headers, footers and page numbers in the Markdown (not adopted)
+### Headers, footers and page numbers in the Markdown
 
 ParseBench's reference counts page headers, footers and page numbers;
 DocParsingBench's leaves them out; OmniDocBench puts them in
@@ -1631,3 +1631,7 @@ ParseBench 7.44 x 420/461 = +6.78, DocParsingBench -5.84 x 390/379 =
 (+0.0007 F1). Leaving headers out only on small-print pages would net
 about +5.3, but only DocParsingBench has such pages, so that rule would be
 fitted to one dataset's convention.
+
+Adopted (decision 2026-12-11): the Markdown keeps them, for +1.06
+page-points at the site's page counts. ParseBench quick mode on the Mac,
+with headers: 0.8969 (0.8914/0.9024), against 0.8821 without.

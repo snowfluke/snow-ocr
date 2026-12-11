@@ -10,9 +10,10 @@ import type { Block, Line, TextRole } from "../page/types.ts";
 import type { EngineSession } from "./session.ts";
 
 export async function openIndra(session: EngineSession): Promise<IndraOcrService> {
-  // Set, not left to the defaults: they are on in Node and Bun but off in a
-  // browser, and snow-ocr's rules were measured with both on.
-  const service = new IndraOcrService({ session, math: true, lm: true });
+  // Set, not left to the defaults: math and lm are on in Node and Bun but off
+  // in a browser, and snow-ocr's rules were measured with both on. Headers and
+  // footers stay in the Markdown, as in the fused pages (src/page/markdown.ts).
+  const service = new IndraOcrService({ session, math: true, lm: true, furniture: true });
   await service.initialize();
   return service;
 }

@@ -1703,9 +1703,9 @@ page feature tells the two apart).
 The +1.06 page-points above is wrong. It scaled the local ParseBench set as
 one block, and that set holds 12 sparse pages where the header is most of
 the page (+2.65 of the +7.44). The site has 2 sparse pages, and snow-ocr
-already scores 1.0 on them: the site leaves out pages with few reference
-words (its set has `dinner` and `numbers`, 58 and 29 words; the 10 local
-sparse pages it lacks have 1 to 16).
+already scores 1.0 on them. Which two is not published; locally the sparse
+pages that score 1.0 without headers are `agenda`, `notes` (1 reference word
+each), `dinner` (58) and `numbers` (29).
 
 Weighted by the site's page count per document type (headers-off and
 headers-on runs of NakaNino, `d1-*` and `f1-*`):
@@ -1819,3 +1819,77 @@ which two pages hold 1.1).
   capitals +0.37 and no set down by more than 0.01. On the 37 local exam
   pages single letters and digits are 535 of the 861 extra tokens. Not
   built yet.
+
+### Tables on Indra's layout go to the fused route (adopted)
+
+Indra's layout has no label for a chart, and gives charts and diagrams the
+label Table. On its own route their axis numbers and legends were printed
+(`dpb finance_financial_report_00052`: 7 charts, F1 0.43). Now
+`indraIsEnough` (`src/read/page-route.ts`) is false when Indra's layout holds
+a Table block, so Paddle's layout reads the page: it has a chart label, and
+the figure rule leaves the chart's text out. NakaNino, document mode, 5
+workers, against the runs with the dollar-sign rule (all / even / odd):
+
+| Set | Before | After | Page-points | Pages up / down | Page time |
+|---|---|---|---|---|---|
+| 85 originals | 0.9609 (0.9552/0.9664) | 0.9614 (0.9561/0.9666) | +0.04 | 4 / 0 | +16% |
+| 175 held-out | 0.9494 (0.9495/0.9493) | 0.9542 (0.9503/0.9582) | +0.84 | 10 / 1 | +8% |
+| DocParsingBench, 379 | 0.9120 (0.9056/0.9184) | 0.9175 (0.9123/0.9228) | +2.11 | 21 / 2 | +6% |
+| ParseBench, 461 | 0.8979 (0.8937/0.9022) | 0.8958 (0.8895/0.9021) | -0.98 | 9 / 10 | +10% |
+
+ParseBench's -0.98 is one Hebrew page (-0.954, next section); the other 49
+pages that changed route sum to -0.03. Of the held-out +0.84 one page gives
+0.67 (`jiaocaineedrop_chem-441760.pdf_165`, an infographic). By document
+type on DocParsingBench: financial research reports 0.9235 -> 0.9611,
+financial reports 0.9407 -> 0.9578, academic papers 0.9020 -> 0.9090.
+
+Checked on the fused pages with the layout's labels in the dump
+(`bench/simulate-drop.ts`): leaving out charts kept as content gains 0.04
+on DocParsingBench, and leaving out tables below a structure score of 0.9
+or 0.98 loses on every set. Not built.
+
+### Pages Paddle cannot read (adopted)
+
+Paddle's recognizer (PP-OCRv6 small) has letters for Latin, Chinese,
+Japanese and Greek only (its dictionary: 633 Latin, 62 Greek, 15,910 Han,
+233 kana characters). On the Hebrew ParseBench page that the table rule
+sent to it, Paddle's page orientation turned the page, every line was read
+as Latin letters, and the page took 22.9 s (F1 0.963 -> 0.009).
+`paddleCannotRead` (`src/read/page-route.ts`): a page where most letters of
+Indra's reading are in another script stays with Indra. Against the run
+above: ParseBench 0.8958 -> 0.8979 (`hebrew` +0.954, `khmer` +0.015, `dhaka`
+-0.007); originals and held-out unchanged, page for page.
+
+### Sideways print (adopted)
+
+`dpb research_academic_paper_00019`: a table set sideways, with the page
+number and a download note upright. Indra read the page as upright and
+found 2 lines; Paddle's pipeline returned an empty table. Turned a
+quarter, Indra finds 40 lines. `src/read/sideways.ts`: when Indra finds 10
+lines or fewer and no turn, its detector reads the page turned a quarter;
+6 or more lines at least 4 times as wide as tall, and at least twice the
+upright page's count, mean the print runs sideways, and every later step
+reads the turned page. Of 1,106 local pages the count rule passes 2 (the
+page above with 1 wide line upright and 25 turned, and a scan with 50 and
+215 that the 10-line limit leaves out). Raw box counts do not work: turned
+slides show more boxes than upright ones (8 against 73).
+
+Against the run above: DocParsingBench 0.9175 -> 0.9198 (that page 0.071 ->
+0.947, no other page changed); ParseBench, originals and held-out: no page
+turned. Page time: within 1% on all four sets.
+
+### Math tokens on formula pages (adopted)
+
+On a page with 8 or more formulas (`DENSE_MATH_MIN_FORMULAS`,
+`src/fusion/math-variables.ts`): a lone capital other than A and I, a
+variable joined to a word (`y-coordinate`), short terms in parentheses
+(`(0,0)`), a written-out subscript (`y_0`), and a number or letter compared
+with the formula beside it (`$x$ > 1`) become math. The 111 local exam,
+academic and book pages of OmniDocBench, Mac, document mode, against the
+NakaNino run without the rules:
+
+| Type | Pages | Before | After | Page-points (even / odd) | Pages up / down |
+|---|---|---|---|---|---|
+| Exam paper | 37 | 0.9673 | 0.9734 | +0.22 (0.11 / 0.11) | 25 / 0 |
+| Book | 37 | 0.9454 | 0.9486 | +0.12 (0.05 / 0.06) | 12 / 0 |
+| Academic paper | 37 | 0.9600 | 0.9610 | +0.04 (0.02 / 0.01) | 5 / 2 |

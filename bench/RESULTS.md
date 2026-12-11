@@ -1635,3 +1635,57 @@ fitted to one dataset's convention.
 Adopted (decision 2026-12-11): the Markdown keeps them, for +1.06
 page-points at the site's page counts. ParseBench quick mode on the Mac,
 with headers: 0.8969 (0.8914/0.9024), against 0.8821 without.
+
+### Paddle confidence floor (adopted)
+
+`PADDLE_MIN_CONFIDENCE` in `src/fusion/fuse-page.ts`: a line of one text
+segment that Paddle's recognizer re-read below confidence 0.9 takes Indra's
+reading (unless Indra's has a `$`). NakaNino, document mode, 5 workers,
+against the headers-on runs of the same machine (all / even / odd):
+
+| Set | Before | After | Page-points | Pages up / down |
+|---|---|---|---|---|
+| 85 originals | 0.9609 (0.9552/0.9665) | 0.9609 (0.9552/0.9664) | -0.01 | 0 / 1 |
+| 175 held-out | 0.9423 (0.9431/0.9415) | 0.9426 (0.9438/0.9415) | +0.06 | 2 / 0 |
+| DocParsingBench, 379 | 0.9075 (0.9040/0.9110) | 0.9076 (0.9042/0.9110) | +0.04 | 4 / 2 |
+| ParseBench, 461 | 0.8963 (0.8923/0.9004) | 0.8979 (0.8937/0.9022) | +0.74 | 17 / 6 |
+
+At the site's page counts: 0.74 x 420/461 + 0.05 x 755/260 + 0.04 x 390/379
+= +0.86 page-points. DocParsingBench in quick mode with headers: 0.8766
+(0.8763/0.8769).
+
+### Dollar signs in tables (adopted)
+
+The scorer removes `$...$` as math before it reads words, pairs the signs
+across the whole page, and takes `\$` as a sign too. In both OmniDocBench
+and DocParsingBench the tables are in `reference_extra`, so the main
+reference never pairs a table's sign with a sign in the prose. snow-ocr's
+Markdown did: a price column with an odd number of signs deleted the prose
+after the table up to the next sign (`dpb finance_financial_report_00029`:
+451 words, recall 0.38; held-out `newspaper_fe5ed..._4`: 770 words, recall
+0.31).
+
+`isolateTableDollars` (`src/page/markdown.ts`), the last step of both
+Markdown writers: a table with an odd number of signs loses its last one,
+and a table that follows an odd number of signs loses all of its own.
+Applied to the saved pages of the confidence-floor runs (a pure pass over
+the Markdown, so the same as a new run):
+
+| Set | Before | After | Page-points | Pages up / down |
+|---|---|---|---|---|
+| 85 originals | 0.9609 | 0.9609 | 0 | 0 / 0 |
+| 175 held-out | 0.9426 | 0.9494 | +1.18 | 2 / 0 |
+| DocParsingBench, 379 | 0.9076 | 0.9120 | +1.66 | 11 / 0 |
+| ParseBench, 461 | 0.8979 | 0.8979 | 0 | 0 / 0 |
+
+The 11 DocParsingBench pages are financial reports and one research report.
+The held-out gain rests on 2 pages of 175, so its projection to 755 pages
+(+3.4) is uncertain; DocParsingBench alone is +1.7 at the site's count.
+
+Not adopted, simulated on the same pages: taking the signs out of every
+table cell (DocParsingBench +0.73, 6 pages down: the table's signs pair
+inside `reference_extra` too, and the same pairs in the output keep
+precision), and dropping literal signs in prose (originals -0.67, held-out
+-1.02, DocParsingBench -1.28, ParseBench +1.48: OmniDocBench's reference
+pairs currency signs in prose, ParseBench's word bags have none, and no
+page feature tells the two apart).

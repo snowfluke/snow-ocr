@@ -2,7 +2,7 @@
 // worker pool, as a caller's would. Scores with the replica, and reports page
 // time and the peak memory of all snow-ocr processes together.
 // Usage: bun bench/run-sdk.ts [document|quick] [workers]
-// EVERY=n reads every nth page only (for pool-size sweeps); GPU=0 forces the CPU; OUT=<folder> sets the output folder.
+// EVERY=n reads every nth page only (for pool-size sweeps); GPU=0 forces the CPU; OUT=<folder> sets the output folder; BLOCKS=1 also writes each page's blocks.
 import { execFileSync } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -57,6 +57,8 @@ const rows = await Promise.all(
     const pages = await ocr.recognizeDocument(pageImage(it.input.src));
     const page = pages[0];
     await writeFile(path.join(outDir, `${cacheKey(it.id)}.md`), page.markdown);
+    // BLOCKS=1 keeps each page's blocks, for bench/attribute-odb.ts.
+    if (process.env.BLOCKS) await writeFile(path.join(outDir, `${cacheKey(it.id)}.blocks.json`), JSON.stringify({ id: it.id, source: page.source, width: page.width, height: page.height, blocks: page.blocks }));
     process.stderr.write(".");
     return { it, page, score: scorePage(page.markdown, it.reference, it.reference_extra) };
   }),

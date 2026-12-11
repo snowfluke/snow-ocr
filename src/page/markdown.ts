@@ -38,6 +38,40 @@ const ENGINE_MATH = /(\$\$[\s\S]*?\$\$|(?<!\\)\$[^$\n]*?(?<!\\)\$)/;
 /** A "<" that does not open or close one of the HTML table tags Indra writes. */
 const BARE_LESS_THAN = /<(?!\/?(?:table|thead|tbody|tr|td|th)\b)/g;
 
+const TABLE_HTML = /<table[\s\S]*?<\/table>/g;
+const DOLLAR = /\$/g;
+const dollarsIn = (text: string) => text.match(DOLLAR)?.length ?? 0;
+
+/**
+ * Keeps a table's dollar signs from pairing with dollar signs outside it. A
+ * reader that takes `$...$` as math pairs the signs across the whole page and
+ * does not honour `\$` (the Benchmars scorer is one): a price column with an
+ * odd number of signs turns the prose after the table into math, up to the
+ * next sign. So a table with an odd number of signs loses its last one, and a
+ * table that follows an odd number of signs loses all of its own, which lets
+ * the open sign pair with the next one in the prose, as it does in a page
+ * without the table. On saved pages this gave +1.66 page-points on
+ * DocParsingBench and +1.18 on the held-out OmniDocBench pages, and changed
+ * no page for the worse (bench/RESULTS.md, "Dollar signs in tables").
+ */
+export function isolateTableDollars(markdown: string): string {
+  let out = "", last = 0, before = 0;
+  for (const m of markdown.matchAll(TABLE_HTML)) {
+    const prose = markdown.slice(last, m.index);
+    let table = m[0];
+    before += dollarsIn(prose);
+    if (before % 2 === 1) table = table.replace(DOLLAR, "");
+    else if (dollarsIn(table) % 2 === 1) {
+      const k = table.lastIndexOf("$");
+      table = table.slice(0, k) + table.slice(k + 1);
+    }
+    before += dollarsIn(table);
+    out += prose + table;
+    last = m.index + m[0].length;
+  }
+  return out + markdown.slice(last);
+}
+
 /** Roles whose line breaks carry meaning, so lines are not joined into one paragraph. */
 const KEEP_LINE_BREAKS: ReadonlySet<TextRole> = new Set(["contents", "reference", "other"]);
 
@@ -48,10 +82,12 @@ const KEEP_LINE_BREAKS: ReadonlySet<TextRole> = new Set(["contents", "reference"
  * as Indra wrote them.
  */
 export function tidyIndraMarkdown(markdown: string): string {
-  return markdown
-    .split(ENGINE_MATH)
-    .map((part, i) => (i % 2 === 1 ? part : repairMarkdownText(part).replace(BARE_LESS_THAN, "&lt;").replace(UNSPACED_GAP, "$1$2")))
-    .join("");
+  return isolateTableDollars(
+    markdown
+      .split(ENGINE_MATH)
+      .map((part, i) => (i % 2 === 1 ? part : repairMarkdownText(part).replace(BARE_LESS_THAN, "&lt;").replace(UNSPACED_GAP, "$1$2")))
+      .join(""),
+  );
 }
 
 function lineMarkdown(line: Line): string {
@@ -113,8 +149,10 @@ function blockMarkdown(block: Block): string {
 }
 
 export function toMarkdown(blocks: readonly Block[]): string {
-  return blocks
-    .map(blockMarkdown)
-    .filter((t) => t !== "")
-    .join("\n\n");
+  return isolateTableDollars(
+    blocks
+      .map(blockMarkdown)
+      .filter((t) => t !== "")
+      .join("\n\n"),
+  );
 }

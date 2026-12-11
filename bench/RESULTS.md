@@ -2034,8 +2034,9 @@ other three. NakaNino, all sets (all / even / odd):
 | 86 previews turned a quarter, either way | 0.9557 (0.9475/0.9637) | 0.9581 (0.9539/0.9621) | +0.20 | 86 |
 | 126 sideways DocUNet photos | 0.8421 | 0.8480 | +0.74 | 126 |
 
-On the five sets of pages given upright the rule turned 6 pages, each of
-them lying a quarter turn. On the turned previews Paddle's classifier had
+On the five sets of pages given upright the rule turned 6 pages: the 5
+sideways tables above and `pb text_ocr orientedtex`, a photograph with its
+caption set sideways. On the turned previews Paddle's classifier had
 turned every page itself, and the fusion then had no Indra lines to check
 against (23 pages up, 14 down).
 
@@ -2153,9 +2154,10 @@ build's reading of the flat scans). One page holds -0.22 of the -0.46
 page-points: a receipt whose table lost its odd dollar sign, so the next
 sign pairs differently than in the old reading. Against this build's own
 reading of the 65 flat scans: 0.8544 and 0.8521, -0.30 page-points (13 up,
-10 down), all on pages fused by both. Not split by rule; the confidence
-floor is the likely cause, because on a blurred photo Indra's reading of an
-unsure line is no better than Paddle's. Open.
+10 down), all on pages fused by both. This build with the confidence floor
+off: 0.8533. So the floor holds -0.16 of the -0.30 (8 pages up, 8 down;
+four blurred photos lose 0.30 together), and the other rules -0.14. The
+floor stays: it gains 0.74 on the ParseBench pages.
 
 Quick mode with this build: DocParsingBench 0.8925 at 133 pages per minute,
 ParseBench 0.8821 at 175.

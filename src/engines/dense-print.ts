@@ -87,7 +87,7 @@ export async function hasMergedLines(indra: IndraOcrService, canvas: Canvas, pag
  * because one Indra service reads one page at a time: the worker and
  * SnowOcrService queue their jobs, and recognizePdfStream awaits each page. A
  * detector-side option in ppu-indra-ocr, or its larger pass starting on merged
- * lines, would replace it.)
+ * lines, would replace it: PT-Perkasa-Pilar-Utama/ppu-indra-ocr#35.)
  */
 export async function withDetectorSide<T>(indra: IndraOcrService, longSide: number, read: () => Promise<T>): Promise<T> {
   const pipeline = pipelineOf(indra);

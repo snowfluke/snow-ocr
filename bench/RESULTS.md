@@ -2227,3 +2227,160 @@ alone has no layout, so the step does not run there. No repository test
 drives `readPage` through the step, because no page in the repository has
 such a block; the tests give the step a real paragraph of the sample page
 with one unreadable line in it.
+
+## 2026-12-12, what is left of the gap
+
+The projection of 2026-12-11 is 0.9354 against Unlimited-OCR-2's 0.9377, 3.5
+page-points short. This section splits what is left into a part that is a
+reference convention, a part that is the recognizers, and a part that rules
+can reach. All numbers come from the saved runs (`r5-*`, `d1-*`, `f1-*`) and
+from short reads on the Mac. No page of the final half was read.
+
+### ParseBench: headers and footers by document type
+
+Headers, footers and page numbers printed (`f1-pb`) against left out
+(`d1-pb`), per document type, times the site's page count:
+
+| Type | Site pages | Behind Unlimited-OCR-2 (projection) | Headers printed | Left |
+|---|---|---|---|---|
+| Scanned pages | 102 | -3.9 | +1.45 | -2.45 |
+| Simple text | 167 | -1.7 | +1.58 | -0.1 |
+| Miscellaneous | 30 | -0.8 | +0.81 | 0.0 |
+| Handwriting | 8 | -0.7 | +0.02 | -0.7 |
+| Multiple columns | 91 | +0.1 | +0.56 | |
+| All types (the 2 sparse pages left out) | | | +4.52 | |
+
+So 4.5 of ParseBench's 6.9 page-points are the header convention, and about
+3.2 (scans 2.45, handwriting 0.7) are reading.
+
+Per left-out header or footer block, the share of its words that the
+reference misses (`r5-pb`, `r5-dpb`):
+
+| Words in the block | ParseBench: blocks, share | DocParsingBench: blocks, share |
+|---|---|---|
+| 1 to 2 | 342, 0.70 | 404, 0.02 |
+| 3 to 5 | 200, 0.79 | 234, 0.04 |
+| 6 to 10 | 139, 0.87 | 152, 0.06 |
+| 11 to 20 | 62, 0.90 | 69, 0.04 |
+| 21 or more | 24, 0.90 | 12, 0.32 |
+| Top half of the page | 378, 0.86 | 401, 0.05 |
+| Bottom half | 389, 0.84 | 470, 0.10 |
+| All | 767 blocks, 4,144 words, 0.85 | 871 blocks, 3,880 words, 0.07 |
+
+ParseBench counts these blocks at every size and place and DocParsingBench
+at none, so no block rule separates them; only a rule that tells the two
+datasets apart does (the small-print and page-size rules of 2026-12-11,
++2.98 and +3.82 page-points). At +3.82 the projection is 0.9354 + 3.82 /
+1,565 = 0.9378 against 0.9377: a tie, from a rule fitted to one dataset.
+Not adopted.
+
+### ParseBench references hold no one-character words
+
+The ParseBench references are the `bag_of_word` of ParseBench's
+`missing_word_percent` rule (`bench/make-page-sets.ts`), a check of recall.
+The bags hold no word of one character: 0 of 208,203 reference words on the
+461 local pages, and 0 of 16,177 on the site's 40 ParseBench sample pages.
+DocParsingBench and OmniDocBench references hold them (6% to 7% of the
+words). The site's scorer counts every output word, so on a ParseBench page
+each `a`, `I`, digit and list number is an extra word: 17,897 of snow-ocr's
+218,569 output words there (8.2%), which is 17,897 of its 25,479 extra
+words. Most frequent: `a` 3,110, `s` 991 (from `'s`), `1` 865, `2` 617.
+
+On the site's 40 ParseBench sample pages, each model as published and with
+one-character words taken out of its output:
+
+| Model | One-character output words | As published | Without them |
+|---|---|---|---|
+| snow-ocr 1.0.0 | 7.6% | 0.9125 | 0.9492 |
+| Unlimited-OCR-2 | 7.5% | 0.9222 | 0.9597 |
+| Indra | 7.6% | 0.9134 | 0.9507 |
+| PaddleOCR Document (v6 small) | 8.0% | 0.9000 | 0.9392 |
+
+Every model loses about 0.037 on these pages, so the order does not change;
+it caps a correct reading near 0.96, which is where the best models stand on
+simple text (0.9592 and 0.9492 on the site). snow-ocr prints these words. A
+rule that leaves them out only where the reference lacks them would tell the
+datasets apart; leaving them out everywhere costs the sample's OmniDocBench
+pages 0.0316 a page (0.9571 to 0.9255) and its DocParsingBench pages 0.0219.
+This is a fact for Benchmars: taking one-character words out of the outputs
+on the ParseBench pages would repair it.
+
+### OmniDocBench: where the 504 local pages lose
+
+`r5-orig`, `r5-heldout`, `r5-dev`: 504 scored pages, 24.5 page-points lost.
+
+| Type | Pages | F1 | Precision | Recall | Page-points lost |
+|---|---|---|---|---|---|
+| Slides | 77 | 0.9309 | 0.9209 | 0.9723 | 5.32 |
+| Academic paper | 121 | 0.9608 | 0.9508 | 0.9789 | 4.74 |
+| Book | 83 | 0.9499 | 0.9441 | 0.9663 | 4.16 |
+| Magazine | 61 | 0.9420 | 0.9237 | 0.9754 | 3.54 |
+| Newspaper | 57 | 0.9500 | 0.9616 | 0.9483 | 2.85 |
+| Textbook | 44 | 0.9490 | 0.9548 | 0.9526 | 2.24 |
+| Exam paper | 60 | 0.9720 | 0.9621 | 0.9836 | 1.68 |
+
+Page-points a perfect rule would gain, by cause (extra words by the
+annotated region they were printed in; the cells overlap on a page):
+
+- Regions the reference masks (`table_mask`, `text_mask`): 3.3 (slides 2.6).
+- Extra words in magazine prose, mostly the scorer's dollar-sign pairs: 1.3.
+- Text blocks on fused pages: slides 1.08 (67 words on 21 pages: letters of
+  formulas on calculus and algebra slides, and the reference's literal `\t`
+  as a missing `t`), books 0.98, exam papers 0.93, academic papers 0.72.
+- Tables: academic papers 1.08 (13 pages), one magazine page 0.50.
+- Figure text: 0.9, of it 0.3 on pages Indra reads alone.
+- Display formulas printed as text: 0.6.
+- Missing words in text blocks where text was printed: newspapers 1.4,
+  books 0.7, academic papers 0.6, exam papers 0.5.
+- Missing words in textbook titles: 0.58 on 19 pages, 41 words; they are
+  the section letters `A` to `D` that the primary-school English books print
+  in coloured discs, which neither detector finds.
+
+The parts that are a convention or the reference's own text (masks, dollar
+pairs, `\t`) are about 5 of the 24.5. The rest is split over causes of 0.5 to
+1 page-point each on 504 pages; rules found on read pages gave 0.4 of their
+gain on unread pages (2026-12-11). Rules cannot close 3.5 page-points here.
+
+### DocParsingBench: extra words in datasheet tables
+
+The 94 manufacturing SOP pages lose 10.4 page-points, at precision 0.849 and
+recall 0.965; on the 90 of them read at twice their size, 2,921 of 4,175
+extra words are printed in tables. Three
+causes, by reading the worst pages: the reference tables hold reading errors
+of their own (`TI090` for the printed `T1090`, `Teat Condition`, `Clock
+Imput High Vollage`); they write symbols and conditions as LaTeX (`$V_{CC}=5[V]
+\text{ to } MAX(*5)$`), which the scorer removes; and ordering-code diagrams
+and charts are a picture in the reference (`<img src=image_url>`) and a
+table or text in the reading. Emptying table cells with a degree sign, an
+equals sign or a symbol pattern gains 0.47 on the SOPs and 0.34 on the
+development half, 0 on the other sets. Of the reference's own cells with a
+degree sign 42 are math and 137 are plain. Not adopted.
+
+### Every page through Paddle: a check on 26 pages
+
+The route sends 502 of the 1,344 local pages to Indra alone; they hold 29.9
+of the loss (ParseBench 23.4, OmniDocBench 5.2, DocParsingBench 1.4). With
+the route off (`indraIsEnough` false; the Mac, 2 workers), on the 18
+Indra-route pages that lose most and 8 picked by a hash:
+
+| Set | Pages | Page-points | What changed |
+|---|---|---|---|
+| OmniDocBench | 9 | +0.61 | 3 pages up: chart and diagram text that the figure rule leaves out (`PPT_B14...page_010` 0.537 to 0.917) |
+| DocParsingBench | 4 | -0.05 | a cover page's title, which the layout labels a header |
+| ParseBench | 13 | +0.02 | 12 pages within 0.011; one page stays with Indra (a script Paddle cannot read) |
+
+A fused page took 1.8 to 3.9 s against about 1.1 s with Indra alone. The run
+of 2026-12-11 that fused every page predates the confidence floor and the
+table route. The full sets on NakaNino are still to run; the 26 pages are
+not a measure of the sets.
+
+### Scans: the detector at three sizes, picked by sure text
+
+Indra alone on the 112 scans with the detector at 1,024, 1,536 and 2,048 px
+(the Mac; 67, 70 and 77 s for the set): 0.8655, 0.8606, 0.8642; the best
+size per page, answer known, 0.8795. Taking the 2,048 px reading when it has
+1.2 times the letters in lines of confidence 0.90 or more: 0.8727, +0.80
+page-points on 3 pages (`protest` +0.60, which the dense-print rule already
+reads; `scanbook` +0.11; `contrast` +0.08), no page down. It costs a second
+whole-page reading of every page for +0.2 beyond the rules in place. Not
+adopted.

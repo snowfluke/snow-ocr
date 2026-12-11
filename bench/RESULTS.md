@@ -2162,3 +2162,68 @@ floor stays: it gains 0.74 on the ParseBench pages.
 Quick mode with this build: DocParsingBench 0.8925 at 133 pages per minute,
 ParseBench 0.8821 at 175.
 
+
+## 2026-12-12, text blocks with few lines (adopted)
+
+`src/read/sparse-block.ts`. Indra's detector reads the whole page at a long
+side of 1,024 px. On the ParseBench scan `text_ocr__skewmac` (1,700 x 2,200
+px) it finds one of a typewritten paragraph's seven lines, which run at a
+slight tilt, and that line reads as `oueve`: recall 0.22, word F1 0.344. At
+1,536 px the detector finds the same one line, at 2,048 px all seven. Paddle's
+layout still marks the paragraph as one text block, 300 px tall with a line
+over 0.34 of its height. In the block's crop (1,426 x 320 px, 1.5 times
+larger in the detector's input than on the whole page) Indra reads all seven
+lines at confidence 0.97 to 0.99, in 225 ms on the Mac.
+
+The rule, on pages that go through Paddle: a text block at least 3 median
+line heights tall, whose lines (and the lines and tables of other blocks
+inside its box) cover 45% of its height or less, is read again by Indra as a
+crop with a 10 px margin. The second reading replaces the block's lines when
+it has 2 or more lines at confidence 0.90 or more, and those hold at least 20
+letters and digits and twice what the block had. A crop line that another
+block already prints is left out, and so is a line under confidence 0.5.
+
+Simulated on the saved runs of 2026-12-11 (`r5-*`, NakaNino), crops read on
+the Mac: 853 fused pages, page-points and pages changed.
+
+| Lines cover at most | Letters, times the block's | ParseBench | DocParsingBench | Development half |
+|---|---|---|---|---|
+| 0.30 | 2 | +0.03 (1) | 0 | 0 |
+| 0.45 | 2 | +0.47 (2) | 0 | 0 |
+| 0.60 | 2 | +0.47 (2) | 0 | 0 |
+| 0.60 | 1.3 | +0.48 (3) | 0.00 (1) | +0.03 (1) |
+| 0.75, blocks from 2 line heights | 2 | +0.50 (2) | +0.01 (1) | -0.20 (1) |
+
+At 0.30 `skewmac` (cover 0.34) is not read again. At 0.75 a slide's formula
+block is read as text (`PPT_fundamental_theorem_of_calculus___page_013`,
+0.933 to 0.737). The first form of the test counted only the block's own
+lines; layout boxes overlap, so it read two blocks again whose text other
+blocks already print, and both pages lost (`3cf` -0.041, `98-31231` -0.025).
+
+The code as committed, document mode on the Mac, 2 workers, on the 43 pages
+of the five sets that have such a block (49 blocks), against the same pages
+in the NakaNino runs:
+
+| Set | Pages with a sparse block | Pages changed | Page-points |
+|---|---|---|---|
+| ParseBench, 157 fused | 17 | 2 | +0.48 |
+| DocParsingBench, 320 fused | 12 | 0 | 0 |
+| Development half, 183 fused | 6 | 0 | 0 |
+| 175 held-out, 127 fused | 5 | 0 | 0 |
+| 85 originals, 66 fused | 3 | 0 | 0 |
+
+`skewmac` 0.344 to 0.776 (recall 0.22 to 0.72) and `scanbook` 0.768 to 0.813
+(a footnote block: one line found on the page, 11 in the crop). Two ParseBench pages differ
+by -0.005 and -0.001 from the NakaNino run; they read the same on the Mac
+with the step off, so that is the machine. The step took 9.3 s of the 43
+pages' 158.6 s (5.8%, 216 ms a page); 43 of 853 fused pages have such a
+block, so it is about 0.3% of the fused pages' time. The gain rests on two pages of one set, as the dense-print
+rule rests on `protest`: it is a repair of one kind of miss, not a general
+gain. The full sets on NakaNino are still to run.
+
+Not covered: a block with no line of any block in it is found too, but a
+paragraph that the layout does not mark is not; and a page that Indra reads
+alone has no layout, so the step does not run there. No repository test
+drives `readPage` through the step, because no page in the repository has
+such a block; the tests give the step a real paragraph of the sample page
+with one unreadable line in it.

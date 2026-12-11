@@ -11,6 +11,7 @@ import { DENSE_LONG_SIDE, hasMergedLines } from "../engines/dense-print.ts";
 import { FLATTENING, flattenIfBent } from "./page-curl.ts";
 import { indraIsEnough, paddleCannotRead } from "./page-route.ts";
 import { turnedByIndra, turnedIfSideways } from "./sideways.ts";
+import { rereadSparseBlocks } from "./sparse-block.ts";
 import type { EngineSession, GpuProvider } from "../engines/session.ts";
 import { fusePage } from "../fusion/fuse-page.ts";
 import { tidyIndraMarkdown, toMarkdown } from "../page/markdown.ts";
@@ -175,7 +176,14 @@ async function fusedBlocks(e: Extract<Engines, { mode: "document" }>, canvas: Ca
 
   t = performance.now();
   const read = paddleBlocksWithConfidence(paddle, canvas.width, canvas.height);
-  const blocks = fusePage({ blocks: read.blocks, rotated: paddle.rotation !== 0, indra: indraLines, paddleConfidence: read.confidence });
+  const fused = fusePage({ blocks: read.blocks, rotated: paddle.rotation !== 0, indra: indraLines, paddleConfidence: read.confidence });
   timings.fusion = since(t);
-  return { blocks, rotation: paddle.rotation };
+  // A page Paddle turned has its blocks on the turned page, so `canvas` holds no crop of them.
+  if (paddle.rotation !== 0) return { blocks: fused, rotation: paddle.rotation };
+
+  // A text block with few lines in it is read again as a crop (sparse-block.ts).
+  t = performance.now();
+  const blocks = await rereadSparseBlocks(e.indra, canvas, fused);
+  timings.sparseBlocks = since(t);
+  return { blocks, rotation: 0 };
 }

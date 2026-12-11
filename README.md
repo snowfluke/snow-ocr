@@ -252,7 +252,7 @@ Save the code as `bench.mjs` and run it with Bun (`bun bench.mjs`) or Node.js 22
 
 ### Document read
 
-Indra reads each page first. When the page is a bent photo, [ArbDR](https://github.com/chaoyunwang/ArbDR) flattens it and Indra reads it again. When fewer than 30% of Indra's lines are below confidence 0.97 and the page has no math and no table, its reading is the result; so is a page in a script that Paddle's recognizer cannot read (Hebrew, Arabic, Cyrillic, Indic scripts, Thai). A page whose print is set sideways, such as a wide table turned a quarter, is turned first. When dense print makes Indra's detector merge lines, Indra reads the page again with a larger detector input. A page with print smaller than 10 px is drawn at twice its size first. Other pages go through Paddle's document pipeline (layout, tables, formulas), with Indra's lines and confident readings inside it. Then fusion rules fix word breaks, inline math and common misreadings. [docs/how-it-works.md](docs/how-it-works.md) shows each stage, the model it uses and why.
+Indra reads each page first. When the page is a bent photo, [ArbDR](https://github.com/chaoyunwang/ArbDR) flattens it and Indra reads it again. When fewer than 30% of Indra's lines are below confidence 0.97 and the page has no math and no table, its reading is the result; so is a page in a script that Paddle's recognizer cannot read (Hebrew, Arabic, Cyrillic, Indic scripts, Thai). A page whose print is set sideways, such as a wide table turned a quarter, is turned first. When dense print makes Indra's detector merge lines, Indra reads the page again with a larger detector input. A page with print smaller than 10 px is drawn at twice its size first. Other pages go through Paddle's document pipeline (layout, tables, formulas), with Indra's lines and confident readings inside it. When a text block of that layout has few lines in it, Indra reads the block's crop, where it finds lines that its detector missed on the whole page. Then fusion rules fix word breaks, inline math and common misreadings. [docs/how-it-works.md](docs/how-it-works.md) shows each stage, the model it uses and why.
 
 ```mermaid
 flowchart TD
@@ -292,7 +292,10 @@ flowchart TD
   twice --> fusion
   paddle --> fusion["Fusion rules: block rules, Paddle's unsure lines<br>back to Indra, word breaks, inline math,<br>math variables and tokens"]
   big & quick & indraout --> repairs["Text repairs: spacing, zeros,<br>LaTeX commands, the less-than sign"]
-  fusion --> repairs
+  fusion --> sparse{"A text block whose lines cover<br>45% of its height or less?"}
+  sparse -- yes --> reread["Indra reads the block's crop. Its reading replaces<br>the block's lines when it has two sure lines<br>and twice the letters"]
+  sparse -- no --> repairs
+  reread --> repairs
   pdftext --> md["Markdown"]
   repairs --> md
 ```

@@ -40,6 +40,9 @@ image or PDF
          Indra's reading -> word breaks -> inline math -> math variables
       -> on a page with 8 or more formulas: lone capitals, tuples, joined
          variables and compared numbers are math
+      -> a text block whose lines cover 45% of its height or less: Indra
+         reads the block's crop; that reading replaces the block's lines
+         when it has two sure lines and twice the letters and digits
       -> Markdown; a table's dollar signs do not pair with signs outside it
 quick mode: Indra only; sideways print: the page turned a quarter; merged lines: the 1,536 px detector; print under 10 px: Indra on the page at 2x size
 ```
@@ -55,6 +58,7 @@ quick mode: Indra only; sideways print: the page turned a quarter; merged lines:
 | Line orientation | none | The score was the same or better without it |
 | Layout and reading order | PP-DocLayoutV3 (Paddle), int8 convolutions in the backbone and early encoder | Measured on the previews: PP-DocLayoutV4 (ppu-paddle-ocr 6.9.0): -0.38 points, lower on both halves, 134 MB; the int8 copy: 0.9628 against 0.9621, 0.9520 against 0.9533 on pages tilted 15 degrees, 6% more pages per minute |
 | Text line detection | Indra detector | +0.26 F1 points against Paddle's detector, on both halves of the test pages |
+| Lines the detector missed | Indra again, on the crop of a text block whose lines cover 45% of its height or less | The detector reads the whole page at a long side of 1,024 px, and in a block's crop the same lines are larger. A ParseBench scan lost six of a paragraph's seven tilted lines (0.344) and reads them now (0.776). The second reading is taken only with two sure lines and twice the letters: of 853 pages that go through Paddle, 43 have such a block, 2 take the reading (+0.48 page-points), and none reads worse. The step is about 0.3% of those pages' time |
 | Text line recognition | Indra when its confidence is 0.90 or more, else PP-OCRv6 small (Paddle) | On the original pages: 0.9591 against 0.9575 at 0.97, higher on both halves. On the previews: Paddle alone 0.9609, Indra alone -1.3 points, v6 tiny -0.6 |
 | Inline math | Indra math reader | Edit distance 0.29 against 0.59 for pix2text-mfr (1,116 formulas) |
 | Display formulas | pix2text-mfr, int8 with a decoder cache (ppu-paddle-ocr's default since 6.10.0) | Edit distance 0.175 against 0.177 for the fp32 decoder without a cache, at 320 instead of 4,838 CPU ms per formula; Indra 0.49 |

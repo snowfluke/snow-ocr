@@ -22,11 +22,13 @@ Word F1 on the 86 pages of the [Benchmars](https://benchmars.devoutsys.com/) OCR
 
 The other rows are the published Benchmars results. [bench/README.md](bench/README.md) tells how we measured.
 
-Other page sets. No rule was tuned on the held-out pages. The limit for flattening landscape photos was set on the 4 landscape DocUNet photos:
+Other page sets. No rule was tuned on the held-out pages. The limit for flattening landscape photos was set on the 4 landscape DocUNet photos, and the small-print rule was found on the DocParsingBench pages:
 
 | Set | snow-ocr | Without fusion or flattening |
 |---|---|---|
 | 175 other English OmniDocBench pages | 0.9418 | Paddle 0.8888, Indra 0.8634 |
+| 379 English DocParsingBench pages | 0.9229 | Indra 0.8858 (quick mode) |
+| 461 ParseBench text pages, Latin script | 0.8785 | Indra 0.8807 (quick mode) |
 | 130 DocUNet document photos (cropped to the page), against snow-ocr's reading of the flat scans | 0.8547 | 0.5395 without flattening |
 | The same photos taken sideways (126 portrait photos turned a quarter) | 0.8358 | 0.4542 without flattening |
 
@@ -266,7 +268,7 @@ flowchart TD
   tilt -- yes --> turn["Page turned back,<br>Indra reads it again"]
   tilt -- no --> small{"Indra's median line height<br>below 10 px?"}
   turn --> small
-  small -- yes --> twice["The page at 2x size: Indra reads it,<br>then Paddle's pipeline as below"]
+  small -- yes --> twice["The page at 2x size: Indra reads it,<br>then Paddle's pipeline as below.<br>A scanned PDF page: Indra alone at 2x"]
   small -- no --> route{"No line with $ and fewer than 30%<br>of lines below confidence 0.97?"}
   route -- yes --> indraout["Indra's reading"]
   route -- no --> paddle["Paddle document pipeline: orientation, layout,<br>tables, formulas, with Indra's lines<br>and its readings at confidence 0.90 or more"]

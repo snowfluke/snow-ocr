@@ -1485,11 +1485,30 @@ reads the 2x page and fusion's figure rule applies (`source:
 | DocParsingBench, 379 scored | 0.9044 (even 0.9016, odd 0.9072) | 0.9229 (0.9165, 0.9293) | 62 -> 46 |
 | of which SOPs, 94 | 0.8115 (0.7942, 0.8288) | 0.8893 (0.8654, 0.9132) | |
 
-No OmniDocBench or ParseBench page has print that small at 200 dpi. Of the
+None of the 261 OmniDocBench pages here (86 originals, 175 held-out) nor
+the 461 ParseBench pages took the small-print route; the projection assumes
+the site's other 494 OmniDocBench pages do not either. Of the
 146 small-print pages, 86 gain and 36 lose; the largest loss
 (education_english_00082, -0.50) is figure text the reference counts.
 Fusing only where Paddle finds a table kept 1.90 of the 7.02 page-points.
 Projected on the site's page counts: +7.24 page-points, +0.0046 F1.
+
+Page sets with small-print pages, before and after (`bench/run-sdk.ts
+document 5`, all / even / odd):
+
+| Set | Small-print pages | Before | After |
+|---|---|---|---|
+| 86 site previews (`bench/data/img`) | 7 | 0.9618 (0.9564/0.9672) | 0.9629 (0.9582/0.9675) |
+| Perspective | 9 | 0.9114 (0.8966/0.9258) | 0.9142 (0.8963/0.9317) |
+| Tilted 5 degrees | 8 | 0.9475 (0.9355/0.9592) | 0.9496 (0.9392/0.9599) |
+| Tilted 15 degrees | 7 | 0.9502 (0.9414/0.9588) | 0.9504 (0.9410/0.9597) |
+| Turned 90 degrees | 8 | 0.9536 (0.9446/0.9623) | 0.9531 (0.9429/0.9630) |
+| Synthetic photos | 2 | 0.7216 (0.6887/0.7538) | 0.7234 (0.6891/0.7569) |
+
+Page time, `bench/run-service.ts document` on the 94 SOP pages one at a
+time: median 3,428 ms, slowest 11,534 ms (3.36 times the median; the site
+fails a page at 10). Peak memory of the 5-worker pool on DocParsingBench:
+11,612 MiB, against 11,650 before.
 
 ### Not adopted
 

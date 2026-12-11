@@ -95,6 +95,9 @@ export async function readPage(e: Engines, input: Canvas, paddleResult?: Documen
     const big = await upscale(canvas, 2);
     const bigIndra = await e.indra.convert(big as never);
     timings.indraUpscaled = since(t);
+    // ponytail: a PDF page arrives with Paddle's reading at PDF_DPI, so small
+    // print there stays with Indra alone; rendering that page at twice the DPI
+    // for Paddle would give it the same fusion.
     if (e.mode === "quick" || paddleResult) {
       timings.total = since(t0);
       return indraPage(bigIndra, "indra-upscaled", 2, tilt, width, height, timings);

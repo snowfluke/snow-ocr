@@ -15,8 +15,8 @@ const LINE_START = /^(#{1,6}\s|>)/;
 const BULLET = /^[•●▪◦]\s*/;
 const LIST_ITEM = /^(?:- |\d{1,3}[.)] )/;
 const BACKTICKS = /`+/g;
-/** A segment that starts with closing punctuation attaches to the one before it: "$k$." not "$k$ .". */
-const CLOSING_PUNCTUATION = /^[.,;:!?)\]]/;
+/** A segment that starts with closing punctuation, or with a hyphen and a word, attaches to the one before it: "$k$." not "$k$ .", "$y$-coordinate". */
+const CLOSING_PUNCTUATION = /^(?:[.,;:!?)\]]|-\p{L})/u;
 const WRAPPED_WORD = /\p{L}-$/u;
 const LOWERCASE_START = /^\p{Ll}/u;
 const UNSPACED_END = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]$/u;

@@ -8,7 +8,7 @@ import { repairSegment } from "../page/text-repairs.ts";
 import type { Block, Segment } from "../page/types.ts";
 import { boundingRect } from "./geometry.ts";
 import { partnerLine, type PlacedLine } from "./match-lines.ts";
-import { MATH_PAGE_MIN_FORMULAS, splitMathVariables } from "./math-variables.ts";
+import { DENSE_MATH_MIN_FORMULAS, joinComparisons, MATH_PAGE_MIN_FORMULAS, splitDenseMath, splitMathVariables } from "./math-variables.ts";
 import { fixWordBreaks } from "./word-breaks.ts";
 
 export type FusionInput = {
@@ -52,7 +52,8 @@ function formulaCount(blocks: readonly Block[], indra: readonly PlacedLine[]): n
 }
 
 export function fusePage({ blocks, rotated, indra, paddleConfidence }: FusionInput): Block[] {
-  const mathPage = formulaCount(blocks, indra) >= MATH_PAGE_MIN_FORMULAS;
+  const formulas = formulaCount(blocks, indra);
+  const mathPage = formulas >= MATH_PAGE_MIN_FORMULAS, denseMath = formulas >= DENSE_MATH_MIN_FORMULAS;
   const canCompare = !rotated && indra.length > 0;
   return blocks.map((block) => {
     if (!("lines" in block)) return block;
@@ -92,6 +93,8 @@ export function fusePage({ blocks, rotated, indra, paddleConfidence }: FusionInp
 
     // 3. Variables: on a page with formulas, lone letters are math.
     if (mathPage) lines = lines.map((line) => ({ segments: line.segments.flatMap(splitMathVariables) }));
+    // On a page dense with formulas, more of the stray tokens are math.
+    if (denseMath) lines = lines.map((line) => ({ segments: joinComparisons(line.segments.flatMap(splitDenseMath)) }));
 
     // 4. Repairs on every page: zeros read as o, LaTeX commands outside math.
     lines = lines.map((line) => ({ segments: line.segments.flatMap(repairSegment) }));

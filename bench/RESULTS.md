@@ -2221,7 +2221,11 @@ block, so it is about 0.3% of the fused pages' time. The gain rests on two pages
 rule rests on `protest`: it is a repair of one kind of miss, not a general
 gain. Neither page is among the site's 40 ParseBench sample pages, and the
 site scores 102 of the 112 local scans, so the gain on the site is unknown.
-The full sets on NakaNino are still to run.
+A seeded random sample of 90 fused pages (30 each from the development
+half, ParseBench and DocParsingBench; Mac) read with this step changes no
+page other than `scanbook` by more than 0.005 against the NakaNino runs
+(`mcdo` +0.010, a flattened photo, and `cramer` -0.005 also differ between
+the two machines with the step off).
 
 Not covered: a block with no line of any block in it is found too, but a
 paragraph that the layout does not mark is not; and a page that Indra reads
@@ -2391,3 +2395,24 @@ page-points on 3 pages (`protest` +0.60, which the dense-print rule already
 reads; `scanbook` +0.11; `contrast` +0.08), no page down. It costs a second
 whole-page reading of every page for +0.2 beyond the rules in place. Not
 adopted.
+
+### Every page through Paddle: a random sample
+
+Seeded random samples of pages the route sends to Indra alone (Mac, both
+versions on the Mac, 2 workers):
+
+| Set | Indra-route pages sampled | Page-points | Pages up / down by 0.005 |
+|---|---|---|---|
+| Development half | 25 of 66 | +0.42 | 5 / 2 |
+| 175 held-out | 20 of 48 | +0.04 | 4 / 0 |
+| ParseBench | 60 of 304 | -0.26 | 3 / 4 |
+| DocParsingBench | 25 of 64 | -0.03 | 4 / 6 |
+
+At the site's page counts, with the local share of Indra-route pages
+(OmniDocBench 134 of 504, ParseBench 304 of 461, DocParsingBench 64 of
+379): OmniDocBench 0.451 / 45 x 201 = +2.0, ParseBench -0.262 / 60 x 277 =
+-1.2, DocParsingBench -0.032 / 25 x 66 = -0.1; net about +0.7. One page
+holds the OmniDocBench gain (`PPT_B14...page_010`, +0.38, chart text);
+without it the net is about -1.0. The Indra-route pages read at about half
+the speed (62 to 33 pages per minute on the development half's sample).
+Not adopted; the NakaNino run of it is not needed.

@@ -32,7 +32,7 @@ The site has not read this version. The table below is our measurement on the pa
 | 130 DocUNet document photos (cropped to the page), against an earlier version's reading of the flat scans | 0.8547 | 0.8512 | 37 |
 | The same photos taken sideways (126 portrait photos turned a quarter) | 0.8358 | 0.8480 | 28 |
 
-The rules of this version were tuned on the first five sets, the 244 pages excepted: they were read for the first time with this version, and one rule (a page that lies a quarter turn) was found on them. 245 more OmniDocBench pages stay unread as a last test. Quick mode reads the DocParsingBench pages at 0.8925 and the ParseBench pages at 0.8821, at 2 to 3 times the pages per minute.
+The rules of this version were tuned on the first five sets, the 244 pages excepted: they were read for the first time with this version, and one rule (a page that lies a quarter turn) was found on them. 245 more OmniDocBench pages stay unread as a last test. The ParseBench figure is from before the last rule of this version (a text block with few lines in it is read again); that rule gained 0.48 page-points on those pages, about +0.001. Quick mode reads the DocParsingBench pages at 0.8925 and the ParseBench pages at 0.8821, at 2 to 3 times the pages per minute.
 
 Text lines (`ocr`, `recognize`): word F1 of each page's lines, against the same references. Text lines have no layout, tables or math, so they score lower than a document read of the same pages.
 

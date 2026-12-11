@@ -250,14 +250,17 @@ Save the code as `bench.mjs` and run it with Bun (`bun bench.mjs`) or Node.js 22
 
 ### Document read
 
-Indra reads each page first. When the page is a bent photo, [ArbDR](https://github.com/chaoyunwang/ArbDR) flattens it and Indra reads it again. When fewer than 30% of Indra's lines are below confidence 0.97 and the page has no math, its reading is the result. A page with print smaller than 10 px is drawn at twice its size first. Other pages go through Paddle's document pipeline (layout, tables, formulas), with Indra's lines and confident readings inside it. Then fusion rules fix word breaks, inline math and common misreadings. [docs/how-it-works.md](docs/how-it-works.md) shows each stage, the model it uses and why.
+Indra reads each page first. When the page is a bent photo, [ArbDR](https://github.com/chaoyunwang/ArbDR) flattens it and Indra reads it again. When fewer than 30% of Indra's lines are below confidence 0.97 and the page has no math, its reading is the result. When dense print makes Indra's detector merge lines, Indra reads the page again with a larger detector input. A page with print smaller than 10 px is drawn at twice its size first. Other pages go through Paddle's document pipeline (layout, tables, formulas), with Indra's lines and confident readings inside it. Then fusion rules fix word breaks, inline math and common misreadings. [docs/how-it-works.md](docs/how-it-works.md) shows each stage, the model it uses and why.
 
 ```mermaid
 flowchart TD
   input["Image or PDF page"] --> layer{"PDF page with a text layer<br>that passes the checks?"}
   layer -- yes --> pdftext["PDF text, no OCR"]
   layer -- no --> mode{"Mode"}
-  mode -- quick --> qsmall{"Indra's median line height<br>below 10 px?"}
+  mode -- quick --> qdense{"Lines merged at Indra's detector size?"}
+  qdense -- yes --> qdenseread["Indra reads the page again<br>with its detector at 1,536 px"]
+  qdense -- no --> qsmall{"Indra's median line height<br>below 10 px?"}
+  qdenseread --> qsmall
   qsmall -- yes --> big["Indra reads the page at 2x size"]
   qsmall -- no --> quick["Indra reads the page"]
   mode -- document --> indra["Indra reads the whole page:<br>turn, tilt, lines with confidence, inline math"]
@@ -266,8 +269,11 @@ flowchart TD
   bent -- no --> tilt{"Tilted 1 degree or more?"}
   flat --> tilt
   tilt -- yes --> turn["Page turned back,<br>Indra reads it again"]
-  tilt -- no --> small{"Indra's median line height<br>below 10 px?"}
-  turn --> small
+  tilt -- no --> dense{"Lines merged at Indra's detector size:<br>at 1,536 px it finds 1.5 times as many?"}
+  turn --> dense
+  dense -- yes --> denseread["Indra reads the page again with its<br>detector at 1,536 px, and every step<br>below uses that size"]
+  dense -- no --> small{"Indra's median line height<br>below 10 px?"}
+  denseread --> small
   small -- yes --> twice["The page at 2x size: Indra reads it,<br>then Paddle's pipeline as below.<br>A scanned PDF page: Indra alone at 2x"]
   small -- no --> route{"No line with $ and fewer than 30%<br>of lines below confidence 0.97?"}
   route -- yes --> indraout["Indra's reading"]

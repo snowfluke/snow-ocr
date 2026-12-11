@@ -15,6 +15,9 @@ image or PDF
         (a landscape page is turned back, and kept flattened only when
         Indra's unsure share falls to 0.3 of the original or less)
     tilt of 1 degree or more -> page turned back, Indra reads it again
+    Indra's lines overlap, and its detector at 1,536 px (not 1,024) finds
+      1.5 times as many lines, about 1.5 times as tall -> Indra reads the
+      page again, and every step below uses the 1,536 px detector
     Indra median line height < 10 px -> the page drawn at 2x size, Indra
       reads it again, and the Paddle pipeline below reads the 2x page
       (boxes are scaled back)
@@ -27,7 +30,7 @@ image or PDF
         inline formulas in a line Indra read with math skip pix2text-mfr
       -> block rules -> word breaks -> inline math -> math variables
       -> Markdown
-quick mode: Indra only; print under 10 px: Indra on the page at 2x size
+quick mode: Indra only; merged lines: the 1,536 px detector; print under 10 px: Indra on the page at 2x size
 ```
 
 ## Stages

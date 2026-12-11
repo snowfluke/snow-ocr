@@ -1575,8 +1575,23 @@ by -0.038 to +0.006 between the two machines. The check runs in full on 70
 of 461 ParseBench pages and 24 of 86 previews: 4.3% to 4.6% of page time in
 quick mode, 1.5% in document mode. The dense newspapers do not pass the overlap check,
 which is wanted: on the WSJ preview the larger side scored 0.902 against
-0.922. Not yet run: OmniDocBench originals and held-out, DocParsingBench,
-the distorted sets (NakaNino).
+0.922.
+
+NakaNino, document mode, 5 workers, against the runs before (all / even / odd):
+
+| Set | Pages that take it | Before | After |
+|---|---|---|---|
+| 85 Benchmars originals | 0 | 0.9608 (0.9552/0.9663) | same |
+| 175 held-out OmniDocBench | 1, no change | 0.9418 (0.9433/0.9403) | same |
+| DocParsingBench, 379 | 0 | 0.9229 (0.9165/0.9293) | same |
+| ParseBench, 461 | 2 | 0.8785 (0.8776/0.8793) | 0.8802 (0.8776/0.8827) |
+| 85 previews, perspective, tilted 5 and 15, turned 90 | 0 to 2, -0.002 to 0 | | same to 4 decimals |
+| Synthetic photos | 1 (Globe and Mail +0.016) | 0.7234 | 0.7236 |
+
+Every page that did not take the rule read the same as before. Page time
+(median, slowest over median, total) moved by no more than between two
+runs of one code. ParseBench's slowest page is 13.1 times the median before
+and 13.5 after (pool of 5).
 
 `paper8col` (5,296 px) is the slowest ParseBench page in both pool runs
 (NakaNino before, the Mac after), so the two ratios do not compare; its time

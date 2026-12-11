@@ -2113,3 +2113,35 @@ The 13 worst pages hold 45%. Kinds, with page-points lost:
   pages): OmniDocBench +0.15 on 260 pages (0.15 / 0.00 by half),
   DocParsingBench +0.07, ParseBench +0.23.
 
+### The projection, corrected
+
+Per document type, from the site's score of snow-ocr 1.0.0:
+
+- ParseBench and DocParsingBench: the change on the local pages of the type
+  (a 1.0.0-like run against the newest), times the site's page count.
+- OmniDocBench: the measured change on the 260 local pages, plus the
+  measured change on the development half, plus the development half's
+  change per page of that type for the final half, which stays unread.
+
+| | Page-points | Site score |
+|---|---|---|
+| snow-ocr 1.0.0, published | | 0.9238 |
+| OmniDocBench | +4.47 | |
+| ParseBench | +1.13 | |
+| DocParsingBench | +12.55 | |
+| This build, projected | +18.14 (16.76 on pages read here, 1.39 assumed) | 0.9354 |
+| Unlimited-OCR-2, published | | 0.9377 |
+
+The build is 3.5 page-points short (0.0022). By type, in page-points
+against Unlimited-OCR-2: scanned pages -3.9, slides -2.4, simple text -1.7,
+books -1.5, textbooks -1.2, miscellaneous -0.8, handwriting -0.7; SOPs +3.3,
+financial reports +3.0, newspapers +1.5, financial research +1.3.
+
+On scanned pages no engine on the site but Unlimited-OCR-2 passes 0.88
+(Indra 0.8780, Paddle medium in document mode 0.7947, Unlimited-OCR-2
+0.9160), so that gap is in the recognizers, not in a rule.
+
+Pages per minute on the development half, 5 workers of 2 threads: release
+1.0.0 42.2, this build 37.4 to 37.8 (the table rule sends 43 more pages to
+Paddle).
+

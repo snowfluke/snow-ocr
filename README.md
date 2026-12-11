@@ -11,26 +11,28 @@ snow-ocr reads images and PDF files and writes each page as Markdown, with table
 
 ## Results
 
-Word F1 on the 86 pages of the [Benchmars](https://benchmars.devoutsys.com/) OCR set (OmniDocBench, original page files):
+Word F1 on the [Benchmars](https://benchmars.devoutsys.com/) OCR set, as the site published it on 2026-12-10. The set has 1,565 English pages: 755 from OmniDocBench, 420 from ParseBench and 390 from DocParsingBench.
 
 | Engine | Word F1 | Pages per minute |
 |---|---|---|
-| snow-ocr (0.1.0 to this version) | **0.9608** | 44 to 49 on a 6-core laptop CPU |
-| Unlimited-OCR-2, SGLang | 0.9573 | 29.1 on an NVIDIA GB10 GPU |
-| Unlimited-OCR-2, Transformers | 0.9440 | not published |
-| Best single ppu engine | 0.8981 | 16.8 |
+| Unlimited-OCR-2, SGLang, on an NVIDIA GB10 GPU | **0.9377** | 7.0 |
+| snow-ocr 1.0.0, on the CPU | 0.9238 | 48.9 |
+| Indra OCR 1.2 alone | 0.8860 | 93.6 |
+| PaddleOCR Document, PP-OCRv6 medium | 0.8855 | 5.4 |
 
-The other rows are the published Benchmars results. [bench/README.md](bench/README.md) tells how we measured.
+The site has not read this version. The table below is our measurement on the pages we hold, with the site's scoring rules: a document read on the CPU of a 6-core laptop, 5 workers of 2 threads. [bench/README.md](bench/README.md) tells how we measured, and [bench/RESULTS.md](bench/RESULTS.md) has every run.
 
-Other page sets. No rule was tuned on the held-out pages. The limit for flattening landscape photos was set on the 4 landscape DocUNet photos, and the small-print rule was found on the DocParsingBench pages:
+| Set | snow-ocr 1.0.0 | This version | Pages per minute, this version |
+|---|---|---|---|
+| 85 OmniDocBench pages of the first Benchmars set | 0.9608 | 0.9623 | 37 |
+| 175 other OmniDocBench pages | 0.9418 | 0.9556 | 39 |
+| 244 more OmniDocBench pages | 0.9405 | 0.9444 | 38 |
+| 379 English DocParsingBench pages | 0.9044 | 0.9363 | 46 |
+| 461 ParseBench text pages, Latin script | 0.8785 | 0.8813 | 80 |
+| 130 DocUNet document photos (cropped to the page), against an earlier version's reading of the flat scans | 0.8547 | 0.8512 | 37 |
+| The same photos taken sideways (126 portrait photos turned a quarter) | 0.8358 | 0.8480 | 28 |
 
-| Set | snow-ocr | Without fusion or flattening |
-|---|---|---|
-| 175 other English OmniDocBench pages | 0.9418 | Paddle 0.8888, Indra 0.8634 |
-| 379 English DocParsingBench pages | 0.9229 | Indra 0.8858 (quick mode) |
-| 461 ParseBench text pages, Latin script | 0.8785 | Indra 0.8807 (quick mode) |
-| 130 DocUNet document photos (cropped to the page), against snow-ocr's reading of the flat scans | 0.8547 | 0.5395 without flattening |
-| The same photos taken sideways (126 portrait photos turned a quarter) | 0.8358 | 0.4542 without flattening |
+The rules of this version were tuned on the first five sets, the 244 pages excepted: they were read for the first time with this version, and one rule (a page that lies a quarter turn) was found on them. 245 more OmniDocBench pages stay unread as a last test. Quick mode reads the DocParsingBench pages at 0.8925 and the ParseBench pages at 0.8821, at 2 to 3 times the pages per minute.
 
 Text lines (`ocr`, `recognize`): word F1 of each page's lines, against the same references. Text lines have no layout, tables or math, so they score lower than a document read of the same pages.
 

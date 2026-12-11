@@ -2145,3 +2145,18 @@ Pages per minute on the development half, 5 workers of 2 threads: release
 1.0.0 42.2, this build 37.4 to 37.8 (the table rule sends 43 more pages to
 Paddle).
 
+### Photos, release 1.0.0 against this build
+
+The 130 DocUNet photos, NakaNino: release 1.0.0 0.8547, this build 0.8512
+(7 pages up, 14 down), against the references of 2026-12-08 (an earlier
+build's reading of the flat scans). One page holds -0.22 of the -0.46
+page-points: a receipt whose table lost its odd dollar sign, so the next
+sign pairs differently than in the old reading. Against this build's own
+reading of the 65 flat scans: 0.8544 and 0.8521, -0.30 page-points (13 up,
+10 down), all on pages fused by both. Not split by rule; the confidence
+floor is the likely cause, because on a blurred photo Indra's reading of an
+unsure line is no better than Paddle's. Open.
+
+Quick mode with this build: DocParsingBench 0.8925 at 133 pages per minute,
+ParseBench 0.8821 at 175.
+

@@ -1421,3 +1421,27 @@ the page upright; before, pages Indra read reported Indra's count.
 One run of the `orient()` variant hung for 25 minutes with one worker that
 never reported ready, and did not happen again. The pool now stops a worker
 that is not ready within 10 minutes (b819e53).
+
+## 2026-12-11, OCRia-nano 1.5 (ppu-ocria-nano 0.2.0)
+
+`bun bench/score-engine.ts ocria-v1.0 ocria` on the 86 Benchmars pages (site
+previews, Apple M1, one process):
+
+| Engine | F1 | Even | Odd | Median page |
+|---|---|---|---|---|
+| OCRia-nano 1.0 (0.1.0) | 0.8592 | 0.8251 | 0.8925 | 485 ms |
+| OCRia-nano 1.5 (0.2.0) | 0.8707 | 0.8520 | 0.8889 | 876 ms |
+| Indra alone (quick), for reference | 0.8934 | | | |
+
+OCRia 1.5 as the second tier for lines Indra is unsure of
+(`OCRIA_MIN=<m> bun bench/route-experiment.ts`), share of lines left to
+Paddle and F1:
+
+| Indra threshold t | No OCRia | OCRIA_MIN 0.99 | OCRIA_MIN 0.95 | OCRIA_MIN 0.9 |
+|---|---|---|---|---|
+| 0.99 | 68.2%, 0.9611 | 51.2%, 0.9610 | 25.3%, 0.9588 | 24.0%, 0.9586 |
+| 0.95 | 22.9%, 0.9610 | 22.6%, 0.9609 | 21.7%, 0.9596 | 21.3%, 0.9595 |
+| 0.9 | 21.7%, 0.9610 | 21.6%, 0.9610 | 21.2%, 0.9600 | 21.0%, 0.9599 |
+
+No accuracy gain: at best it takes 17 points of lines from Paddle at the same
+F1, and OCRia's own pass costs more than those lines. Not adopted.

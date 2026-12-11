@@ -1904,3 +1904,32 @@ The baseline is from another machine, and the threshold of 8 formulas was
 not varied in the pipeline. The same rules simulated on saved Markdown gave
 DocParsingBench -0.14 to -0.06 page-points and ParseBench +0.03 to +0.07,
 depending on the threshold. The run on NakaNino that settles this is `r3-*`.
+
+## 2026-12-11, GB10 (not run on the machine)
+
+Nobody with a GB10 has run `snow-ocr install-cuda`. Benchmars ran snow-ocr
+1.0.0 on the CPU, and 1.0.0 has no CUDA build for ARM64. From public pages:
+
+| Fact | Source |
+|---|---|
+| The GB10 has compute capability 12.1 (the build's `CMAKE_CUDA_ARCHITECTURES=121`) | [NVIDIA forum](https://forums.developer.nvidia.com/t/dgx-spark-gb10-cuda-compute-capability/342864) |
+| DGX Spark's stack: CUDA 13.0, an R580 driver, Ubuntu 24.04 | [NVIDIA porting guide](https://docs.nvidia.com/dgx/dgx-spark-porting-guide/latest/porting/software-requirements.html) |
+| ONNX Runtime has no ARM64 CUDA build; a user's build of 1.24.4 with CUDA 13.0, cuDNN 9.20 and architecture 121 works on the machine. cuDNN "must be installed separately": `sudo apt install libcudnn9-cuda-13` | [NVIDIA forum](https://forums.developer.nvidia.com/t/onnx-runtime-gpu-inference-on-dgx-spark-gx10-build-guide-and-prebuilt-binaries/366157) |
+| Batch OCR with ONNX Runtime and 2 worker processes failed on drivers 580.95.05 and 580.126.09 ("CUDNN_FE failure 11" in Conv, "CUBLAS_STATUS_INTERNAL_ERROR" in MatMul, then a fall-back to the CPU); 580.142 and 580.173.02 (DGX OS 7.5.0) ran clean. One user's report | [NVIDIA forum](https://forums.developer.nvidia.com/t/gb10-dgx-spark-cudnn-fe-failure-11-and-cublas-status-internal-error-under-batch-load-fixed-by-driver-580-173/380948) |
+| `nvidia-smi` shows "Memory-Usage: Not Supported" on the machine (handled since 1.0.1) | [NVIDIA known issues](https://docs.nvidia.com/dgx/dgx-spark/known-issues.html) |
+
+The build recipe is the same as the one reported to work (ONNX Runtime
+1.31.1 here). What the sources do not settle: whether the CUDA 13 runtime
+libraries are on the loader's path on a stock machine, and how the
+int8-backbone layout model runs there (the forum guide says int8 models
+have no CUDA kernels for this GPU; on x64 such nodes run on the CPU).
+
+So `install-cuda` now ends with checks (`src/device/cuda-arm64.ts`): `ldd`
+on the CUDA provider library, with the apt command for what is missing
+(`cuda-libraries-13-0` and `libcudnn9-cuda-13` exist in NVIDIA's
+ubuntu2404/sbsa repository); a note for a driver older than 580.142; and a
+145-byte convolution model run on the GPU in a new process. With a GPU and
+a failed check it exits with the cause. A second run skips the download.
+The Linux ARM64 path of the checks has run on no machine yet: the CI job
+(no GPU) is its first test.
+

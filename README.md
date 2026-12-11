@@ -54,7 +54,7 @@ Text lines (`ocr`, `recognize`): word F1 of each page's lines, against the same 
 - The library and the binary download the models into `~/.cache` on the first read. The Docker image contains them.
 - Each worker needs about 2.7 GB of memory (2 GB in quick mode).
 - On Linux x64, the library uses an NVIDIA GPU when the machine has the NVIDIA driver, the CUDA 13 runtime and cuDNN 9. With Bun, also run `bun pm trust onnxruntime-node`.
-- On the GB10, onnxruntime-node installs a build without CUDA. `snow-ocr install-cuda` downloads a build with CUDA that this repository makes (87 MB) and puts it in place of that build. It needs the same driver and libraries. To go back to the CPU build, install onnxruntime-node again. The [benchmark guide](#benchmark-guide) has the other GPU setups.
+- On the GB10, onnxruntime-node installs a build without CUDA. `snow-ocr install-cuda` downloads a build with CUDA that this repository makes (87 MB) and puts it in place of that build. It needs the same driver and libraries, and a DGX Spark does not have cuDNN until you install it: `sudo apt install libcudnn9-cuda-13`. The command ends with checks: the libraries that the CUDA build needs, the driver version, and one convolution on the GPU. It names what is missing, and you can run it again after you install a library. To go back to the CPU build, install onnxruntime-node again. The [benchmark guide](#benchmark-guide) has the other GPU setups.
 
 ## Command line
 
@@ -198,7 +198,7 @@ To get the GPU:
 | Install | You need |
 |---|---|
 | npm package | An NVIDIA driver, the CUDA 13 runtime and cuDNN 9. With Bun, also run `bun pm trust onnxruntime-node`, because Bun does not run the script that downloads ONNX Runtime's CUDA provider |
-| npm package on Linux ARM64 (GB10 only) | The same driver and libraries. Then run `npx snow-ocr install-cuda` (or `bunx snow-ocr install-cuda`) once in the project. onnxruntime-node has no CUDA build for ARM64, so this command downloads one that this repository builds (87 MB) and puts it in place of the package's CPU build. To go back to the CPU build, install onnxruntime-node again |
+| npm package on Linux ARM64 (GB10 only) | The same driver and libraries: on DGX OS, `sudo apt install cuda-libraries-13-0 libcudnn9-cuda-13` (cuDNN is not installed there by default). Then run `npx snow-ocr install-cuda` (or `bunx snow-ocr install-cuda`) once in the project. onnxruntime-node has no CUDA build for ARM64, so this command downloads one that this repository builds (87 MB) and puts it in place of the package's CPU build. Then it checks the libraries, the driver and one convolution on the GPU. An ONNX Runtime user [reports](https://forums.developer.nvidia.com/t/gb10-dgx-spark-cudnn-fe-failure-11-and-cublas-status-internal-error-under-batch-load-fixed-by-driver-580-173/380948) cuDNN and cuBLAS failures under load with drivers 580.95.05 and 580.126.09, and none with DGX OS 7.5.0 (driver 580.142 and later). To go back to the CPU build, install onnxruntime-node again |
 | Release binary on Linux x64 | The same driver and libraries. On the first run the binary downloads the CUDA provider (245 MB, once) into `~/.cache/snow-ocr`. `--no-gpu` skips it |
 | `:cuda` image | An NVIDIA driver and the NVIDIA Container Toolkit. The image contains CUDA and cuDNN |
 

@@ -7,6 +7,19 @@
 //             the way Benchmars builds them (equal word bags on 86 of 86
 //             pages). Images: opendatalab/OmniDocBench images/ on Hugging Face,
 //             into bench/data/img-heldout (the file names are printed).
+//   parsebench  bench/data/parsebench.en.json: ParseBench's text pages
+//             (llamaindex/ParseBench docs/text) whose reference words are all in
+//             the Latin script, 467 of 506. The reference is the page's
+//             bag_of_word rule, as Benchmars uses it (equal on its sample
+//             pages). Benchmars keeps 420 by a language test it does not
+//             publish. Images: page 1 rendered at 200 dpi with
+//             `pdftoppm -r 200 -jpeg -jpegopt quality=90 -singlefile -f 1 -l 1`
+//             into bench/data/img-parsebench.
+//   docparsingbench  bench/data/docparsingbench.en.json: DocParsingBench
+//             pages (SoMarkAI/DocParsingBench) whose Markdown has no CJK
+//             character. The reference is the Markdown without its HTML
+//             tables, which count for precision only. Images:
+//             bench/data/docparsingbench/images.
 //   docunet-scan    bench/data/docunet-scan.json: the 65 DocUNet flat scans
 //             (bench/data/docunet/scan/scan), with no reference: read them
 //             first, with run-sdk.ts, to make the photo references.
@@ -14,8 +27,8 @@
 //             130 DocUNet photo crops (bench/data/docunet/crop/crop); the
 //             reference of each is snow-ocr's reading of its document's scan.
 //
-// Usage: bun bench/make-page-sets.ts heldout | docunet-scan | docunet-photo <folder>
-import { readFileSync } from "node:fs";
+// Usage: bun bench/make-page-sets.ts heldout | parsebench | docparsingbench | docunet-scan | docunet-photo <folder>
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { words } from "./benchmars-score.ts";
 import { cacheKey, loadBench } from "./load-cache.ts";
@@ -91,8 +104,51 @@ async function docunetPhoto(scanOut: string): Promise<void> {
   await write("docunet-photo.json", items);
 }
 
+/** Words in scripts other than Latin: CJK, Hangul, Cyrillic, Arabic, Thai, Devanagari. */
+const NON_LATIN = /[\u0400-\u04ff\u0600-\u06ff\u0900-\u097f\u0e00-\u0e7f\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/;
+const CJK = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/;
+/** The source of a page id such as `manufacturing_operation_sop_00017`: the name without its number. */
+const SOURCE_NUMBER = /_\d+$/;
+/** An HTML table in DocParsingBench's Markdown. */
+const HTML_TABLE = /<table[\s\S]*?<\/table>/gi;
+
+async function parsebench(): Promise<void> {
+  type Rule = { pdf: string; type: string; rule: string };
+  const rows: Rule[] = readFileSync(path.join(DATA, "parsebench", "text_content.jsonl"), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
+  const items = [];
+  for (const r of rows) {
+    if (r.type !== "missing_word_percent") continue;
+    const bag: Record<string, number> = JSON.parse(r.rule).bag_of_word;
+    if (Object.keys(bag).some((w) => NON_LATIN.test(w))) continue;
+    const name = stem(r.pdf);
+    const reference = Object.entries(bag).flatMap(([w, n]) => Array(n).fill(w)).join(" ");
+    items.push({ id: `pb__${name}`, input: { src: `${name}.jpg` }, tags: { source: `pb:${name.split("__")[0]}`, layout: "" }, reference, reference_extra: "", outputs: {} });
+  }
+  console.log(`parsebench: ${items.length} pages`);
+  await write("parsebench.en.json", items);
+}
+
+async function docparsingbench(): Promise<void> {
+  const dir = path.join(DATA, "docparsingbench");
+  const images = new Map(readdirSync(path.join(dir, "images")).map((f) => [stem(f), f]));
+  const items = [];
+  for (const f of readdirSync(path.join(dir, "markdowns")).sort()) {
+    const markdown = readFileSync(path.join(dir, "markdowns", f), "utf8");
+    const image = images.get(stem(f));
+    if (!image || CJK.test(markdown)) continue;
+    // Tables count for precision only, as on OmniDocBench; taking them out first also keeps a `$` in a cell from pairing with one in the prose.
+    const reference = markdown.replace(HTML_TABLE, " ");
+    const reference_extra = (markdown.match(HTML_TABLE) ?? []).join("\n");
+    items.push({ id: `dpb__${stem(f)}`, input: { src: image }, tags: { source: `dpb:${stem(f).replace(SOURCE_NUMBER, "")}`, layout: "" }, reference, reference_extra, outputs: {} });
+  }
+  console.log(`docparsingbench: ${items.length} pages`);
+  await write("docparsingbench.en.json", items);
+}
+
 const [set, arg] = process.argv.slice(2);
 if (set === "heldout") await heldout();
+else if (set === "parsebench") await parsebench();
+else if (set === "docparsingbench") await docparsingbench();
 else if (set === "docunet-scan") await docunetScan();
 else if (set === "docunet-photo" && arg) await docunetPhoto(arg);
-else throw new Error("usage: bun bench/make-page-sets.ts heldout | docunet-scan | docunet-photo <scan output folder>");
+else throw new Error("usage: bun bench/make-page-sets.ts heldout | parsebench | docparsingbench | docunet-scan | docunet-photo <scan output folder>");

@@ -1695,3 +1695,127 @@ precision), and dropping literal signs in prose (originals -0.67, held-out
 -1.02, DocParsingBench -1.28, ParseBench +1.48: OmniDocBench's reference
 pairs currency signs in prose, ParseBench's word bags have none, and no
 page feature tells the two apart).
+
+## 2026-12-11, where the rest of the gap is
+
+### Correction: headers, footers and page numbers
+
+The +1.06 page-points above is wrong. It scaled the local ParseBench set as
+one block, and that set holds 12 sparse pages where the header is most of
+the page (+2.65 of the +7.44). The site has 2 sparse pages, and snow-ocr
+already scores 1.0 on them: the site leaves out pages with few reference
+words (its set has `dinner` and `numbers`, 58 and 29 words; the 10 local
+sparse pages it lacks have 1 to 16).
+
+Weighted by the site's page count per document type (headers-off and
+headers-on runs of NakaNino, `d1-*` and `f1-*`):
+
+| Rule | ParseBench | DocParsingBench | OmniDocBench | Net |
+|---|---|---|---|---|
+| Printed on every page | +4.52 | -6.00 | +0.18 | -1.30 |
+| Printed, except on pages read at 2x (small print) | +4.52 | -1.72 | +0.18 | +2.98 |
+| Printed when the page's long side is 1,000 px or more | +4.52 | -0.88 | +0.18 | +3.82 |
+| Printed when the body has 50 words or more | +4.51 | -3.69 | +0.22 | +1.04 |
+| Printed when they are 10% of the words or less | +2.69 | -1.74 | +0.18 | +1.14 |
+
+The two rules that gain select DocParsingBench's 72-dpi pages (612 x 792
+px, mostly datasheets), so they fit one dataset's convention. Position does
+not separate the conventions: without the furniture in the top 12% of the
+page DocParsingBench gains 2.95 and ParseBench loses 3.09; for the bottom
+12%, +2.73 and -3.32 (`bench/simulate-drop.ts`). The same kinds of words
+are counted in one set and left out in the other ("www.rohm.com 2011 ROHM
+Co., Ltd. All rights reserved" against "www.beyondtrust.com ... All rights
+reserved").
+
+### Gap by document type
+
+Site scores of snow-ocr 1.0.0 and Unlimited-OCR-2, times the site's page
+count (`breakdowns` of data/ocr_v2.en.json): of 21.8 page-points, scanned
+pages 4.96, SOPs 4.28, slides 2.43, books 2.17, textbooks 1.97, simple text
+1.67, exam papers 1.18, academic papers (DocParsingBench) 1.14, academic
+papers (OmniDocBench) 0.88, handwriting 0.78, miscellaneous 0.74, magazines
+0.60. snow-ocr leads on newspapers (0.66) and three small types.
+
+On the 146 sample pages with both outputs, snow-ocr 1.0.0 leads by 1.32
+page-points (median page difference 0.0000): Unlimited-OCR-2 fails two
+pages there (Chicago Tribune 0.07, a DocParsingBench paper 0.02). The
+sample does not show where the 21.8 points are.
+
+On the site Indra alone beats snow-ocr 1.0.0 on scanned pages (0.8780
+against 0.8674), miscellaneous pages (0.8694 against 0.8476) and
+handwriting (0.5266 against 0.5044): Paddle's re-read of degraded lines
+(the confidence floor above). With the floor, the fused scans score as
+quick mode does (0.8234 against 0.8240 on 53 pages).
+
+### Loss per page (1 - F1), 1,100 local pages
+
+Total 92.6 page-points; the worst 100 pages hold 51%, the worst 25 hold
+22%. Kinds among the worst pages, with examples:
+
+- A reference of a few words on a page that is a chart, a diagram or a
+  table set as a picture (`<img src=image_url>` in DocParsingBench), read
+  as a table or as text: `dpb finance_financial_report_00047` (bar chart,
+  F1 0.09), `dpb research_academic_paper_00050` (reaction scheme, 0.36),
+  `dpb manufacturing_operation_sop_00086` (part-number diagram, 0.03),
+  `PPT_session 10_page_022` (OmniDocBench `table_mask`, 0.22).
+- Words of the reference that the image does not show
+  (`page-1f9a7efa...`: a withdrawal sheet whose box is blank), or a
+  reference for more than the page given (`pb text_ocr 012-25`, recall 0.42).
+- References with reading errors of their own (Federal Register scans:
+  "wrillen commenls ol submilted"), or with words joined ("anapproximate").
+- Dollar signs (next section).
+- One page that pdftoppm rendered blank (`pb text_multicolumns 2col`); the
+  site renders its own.
+
+### Dollar signs in prose
+
+OmniDocBench's reference keeps currency signs, and its annotators wrote some
+percentages and footnote marks as math (`$60\%$`, `$^\dagger$`; 147 of 507
+percent signs on the English pages). The scorer pairs all of them in page
+order. `magazine_TheEconomist.2024.03.02_page_028`: one `\$` pairs with the
+opening sign of `$^\dagger$`, whose closing sign pairs with the opening sign
+of `$60\%$` 535 words later, so the reference lacks those 535 words of
+prose and a correct reading scores precision 0.55. Three such pages
+(Economist, Boston Globe, WSJ) hold 1,126 of the 1,691 extra words that the
+originals have inside annotated text blocks.
+
+Policies for snow-ocr's own literal signs in prose, simulated on the saved
+pages (page-points: originals, held-out, DocParsingBench, ParseBench):
+dropping all -0.67, -1.02, -1.72, +1.48; dropping them on pages that also
+have math -0.22, -0.02, -0.10, 0; on pages with exactly 2 signs 0, +0.03,
+-0.04, +0.75. OmniDocBench and DocParsingBench pair currency signs, and
+ParseBench's word bags have none; no count or mix of signs tells them
+apart. The signs stay. Writing percentages as math is not an option: the
+annotators did it for 29% of them.
+
+### OmniDocBench: extra and missing words by region type
+
+`bench/attribute-odb.ts` gives each extra word to the OmniDocBench region
+it was printed in. Page-points a perfect rule would gain on the 175
+held-out pages by not printing the extra words of one region type: text
+blocks 1.86 (82 pages: the dollar pairs above, math tokens, misreads),
+figures 0.99 (12 pages, 0.72 of it one page-size infographic,
+`jiaocaineedrop_chem-441760.pdf_165`), `table_mask` 0.65 (1 page), tables
+0.56 (5 pages, one table of numbers with superscript letters), `text_mask`
+0.55 (5 pages). On the 85 originals: text blocks 1.34, nothing else over
+0.2. Figure text comes from the Indra route (515 of 523 words): Indra's
+layout has no figure label.
+
+No kind of printed block is a net source of extra words on ParseBench's
+scans or on OmniDocBench's fused pages (`bench/simulate-drop.ts`, every
+rule negative or under 0.1), except whole tables on OmniDocBench (+1.08, of
+which two pages hold 1.1).
+
+### Not adopted
+
+- Indra's detector at 1,536 or 2,048 px on the 74 local newspaper and
+  magazine pages (quick mode, Mac): 0.9494 at 1,024, 0.9482, 0.9474. Recall
+  +0.004, precision -0.005: the larger pass finds more text in pictures and
+  advertisements. The best size per page, answer known, is +0.19 points.
+- More tokens marked as math on pages with 2 or more formulas (lone capital
+  letters, `y-coordinate`, `(0,0)`, `y_0`, a number compared with a formula):
+  all five +0.83 page-points at the site's page counts (originals +0.09,
+  held-out +0.22, DocParsingBench -0.14, ParseBench +0.07); without the
+  capitals +0.37 and no set down by more than 0.01. On the 37 local exam
+  pages single letters and digits are 535 of the 861 extra tokens. Not
+  built yet.

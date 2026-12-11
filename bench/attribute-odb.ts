@@ -163,6 +163,47 @@ if (process.env.CLASS) {
   console.log("top pages:\n  " + [...perPage].sort((a, b) => b[1] - a[1]).slice(0, 15).map(([k, n]) => `${n}  ${k}`).join("\n  "));
 }
 
+// POOL=1: for each OmniDocBench region type, the page-points a perfect rule would gain by not printing the extra words there.
+if (process.env.POOL) {
+  const pool = new Map<string, { points: number; pages: number; words: number }>();
+  for (const p of pagesOut) {
+    const perRegion = new Map<string, number>();
+    for (const [k, ws] of p.fp) add(perRegion, k.split(" <- ")[0]!, ws.length);
+    // precision = hit / printed; without n extra words it is hit / (printed - n)
+    const extraAll = [...p.fp.values()].reduce((n, ws) => n + ws.length, 0);
+    const printed = p.precision < 1 ? extraAll / (1 - p.precision) : 0;
+    for (const [region, n] of perRegion) {
+      if (!printed) continue;
+      const precision = (p.precision * printed) / (printed - n);
+      const f1 = (2 * precision * p.recall) / (precision + p.recall || 1);
+      const e = pool.get(region) ?? { points: 0, pages: 0, words: 0 };
+      e.points += f1 - p.f1; e.words += n; if (f1 - p.f1 > 0.005) e.pages++;
+      pool.set(region, e);
+    }
+  }
+  console.log("\nPage-points if the extra words of one region type were not printed (pages gaining over 0.005):");
+  for (const [k, e] of [...pool].sort((a, b) => b[1].points - a[1].points).slice(0, 14)) console.log(`${e.points.toFixed(2).padStart(6)}  ${String(e.pages).padStart(3)} pages  ${String(e.words).padStart(5)} words  ${k}`);
+}
+
+// MISSING=<text>: pages with the most missing words in the region classes whose name holds the text.
+if (process.env.MISSING) {
+  const perPage: [number, string, string][] = [];
+  let points = 0;
+  for (const p of pagesOut) {
+    const ws = [...p.fn].filter(([k]) => k.includes(process.env.MISSING!)).flatMap(([, w]) => w);
+    if (!ws.length) continue;
+    // recall = hit / ref; with n more words read it is (hit + n) / ref
+    const missingAll = [...p.fn.values()].reduce((n, w) => n + w.length, 0);
+    const ref = p.recall < 1 ? missingAll / (1 - p.recall) : 0;
+    const recall = ref ? p.recall + ws.length / ref : p.recall;
+    const f1 = (2 * p.precision * recall) / (p.precision + recall || 1);
+    points += f1 - p.f1;
+    perPage.push([ws.length, `${p.id.slice(0, 56)} [${p.src}, ${p.route}] F1 ${p.f1.toFixed(3)} -> ${f1.toFixed(3)}`, ws.slice(0, 22).join(" ")]);
+  }
+  console.log(`\nMissing words in "${process.env.MISSING}": ${perPage.length} pages, ${points.toFixed(2)} page-points if all were read`);
+  for (const [n, k, w] of perPage.sort((a, b) => b[0] - a[0]).slice(0, 16)) console.log(`${String(n).padStart(5)}  ${k}\n         ${w}`);
+}
+
 const worst = Number(process.env.WORST ?? 0);
 for (const p of [...pagesOut].sort((a, b) => a.f1 - b.f1).slice(0, worst)) {
   console.log(`\n${p.id} [${p.src}, ${p.route}] F1 ${p.f1.toFixed(3)} P ${p.precision.toFixed(3)} R ${p.recall.toFixed(3)}`);

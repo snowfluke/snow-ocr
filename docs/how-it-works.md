@@ -9,10 +9,14 @@ image or PDF
   PDF page with a text layer that passes the checks -> PDF text, no OCR
   other page:
     Indra: whole page first (turn, tilt, lines with confidence, inline math)
-    10 lines or fewer, and the page turned a quarter shows 6 or more text
-      lines, at least twice the upright page's -> the page is turned a
-      quarter, and Indra reads it again (print set sideways)
-    page upright or turned a quarter (measured upright):
+    Indra reads the page as lying a quarter turn -> the page is turned
+      upright and Indra reads it again; when Indra then reads it as upright,
+      Paddle's pipeline below runs without its page orientation step
+    Indra reads the page as upright, with 10 lines or fewer, and the page
+      turned a quarter shows 6 or more text lines, at least twice the
+      upright page's -> the page is turned a quarter, and Indra reads it
+      again (print set sideways)
+    every page:
       ArbDR stages 1 and 2 (a landscape page turned to portrait); bend > 2 degrees
         -> ArbDR flattens the page, Indra reads it again
         (a landscape page is turned back, and kept flattened only when
@@ -45,7 +49,7 @@ quick mode: Indra only; sideways print: the page turned a quarter; merged lines:
 | Stage | Model | Why |
 |---|---|---|
 | Page route | Indra's line confidence, `$` signs, its layout's tables, and the script of the page | On the original pages, with the confidence and `$` rules: 34 of 86 pages skip Paddle, at -0.0007 against Paddle on every page and about 10% more pages per minute. On the previews: 0.9621 against 0.9624, 17.5% more pages per minute. Indra's layout labels charts as tables and prints their numbers, so a page with a table goes to Paddle: +2.11 page-points on DocParsingBench and +0.84 on the held-out pages, for 6% to 16% more page time. A page in a script Paddle's recognizer has no letters for stays with Indra |
-| Page orientation | PP-LCNet_x1_0_doc_ori (Paddle) | 99.4% correct on 344 turned pages; Indra 91.9% |
+| Page orientation | Indra for a quarter turn it finds; PP-LCNet_x1_0_doc_ori (Paddle) for every other page | On 344 turned pages Paddle's classifier was right on 99.4% and Indra on 91.9%; 25 of Indra's 28 errors were turned pages it called upright. On a sideways table with an upright page header the classifier was wrong both ways (the page given sideways: upright; given upright: sideways), and Indra was right. So a quarter turn that Indra finds is applied and checked by a second Indra reading, and the classifier decides the rest |
 | Page tilt | Indra's measurement; Paddle's deskew off | Paddle's deskew measured a 15-degree newspaper page as -45 and read nothing; with Indra's, pages turned 15 degrees scored 0.9527 instead of 0.8829 |
 | Flattening photos | ArbDR fast mode (L-Net, C-Net, one F-Net step) through ppu-paddle-ocr, only on bent photos; a page Indra finds turned a quarter is measured upright, and a landscape page is turned to portrait and kept flattened only when Indra's unsure share falls to 0.3 of the original or less | 130 DocUNet photos 0.5395 to 0.8547 against the flat scans' reading (0.8376 before landscape photos were flattened); UVDoc on every photo 0.7794. The 126 portrait DocUNet photos turned a quarter: 0.4542 to 0.8358. No page of the 86 Benchmars pages is flattened, and one of the 175 held-out pages (a landscape slide, 0.978 to 0.983 in the offline test); flattening every page cost the 86 pages 1.2 points |
 | Line orientation | none | The score was the same or better without it |

@@ -72,6 +72,14 @@ export type IndraReading = {
   boxes: readonly LineBox[];
   /** The detector long side the page is read at; undefined for the model's own (dense-print.ts). */
   detLongSide: number | undefined;
+  /**
+   * True when the page reader turned the page upright and Indra's reading of
+   * the turned page says upright. Paddle then skips its own page orientation
+   * step: on a sideways table with an upright page header its classifier
+   * took the page given sideways for upright, and the page given upright for
+   * sideways (bench/RESULTS.md, "Pages Indra reads as turned").
+   */
+  upright: boolean;
 };
 
 /** Reads a page with Paddle's document pipeline, helped by what Indra read. */
@@ -126,6 +134,7 @@ export function installIndraAssist(paddle: PaddleOcrService, indra: IndraOcrServ
     paddle.recognizeDocument(canvas as never, {
       // The page reader flattens a photo before it calls this.
       unwarp: false,
+      ...(given.upright ? { orientation: false } : {}),
       textLines: (page) => textLinesOf(page, indra, given),
       readFormula: (formula) => !indraHasFormula(formula, given.lines),
     });

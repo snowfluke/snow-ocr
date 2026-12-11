@@ -1,9 +1,13 @@
-// Print set sideways on a page that Indra reads as upright: a wide table
-// turned a quarter, with an upright page number beside it. Indra's
-// orientation model goes by the upright furniture, its detector finds no
-// lines in the sideways print, and the page comes back nearly empty: the
-// DocParsingBench page academic_paper_00019 gave 2 lines, and 40 once turned
-// (bench/RESULTS.md, "Sideways print").
+// Pages whose print runs sideways, turned upright before the engines read
+// them. Two kinds:
+// - A page Indra reads as lying a quarter turn (`rotation` 90 or 270), for
+//   example a wide table set sideways in a journal. Indra reads such a page by
+//   itself, and Paddle's page orientation classifier does not always agree.
+// - A page Indra reads as upright although its print is sideways: Indra's
+//   orientation model goes by the upright furniture, its detector finds no
+//   lines in the sideways print, and the page comes back nearly empty. The
+//   DocParsingBench page academic_paper_00019 gave 2 lines, and 40 once turned.
+// (bench/RESULTS.md, "Sideways print" and "Pages Indra reads as turned")
 import type { Canvas } from "@napi-rs/canvas";
 import type { IndraOcrService, Page as IndraPage } from "ppu-indra-ocr";
 import { uprightQuarter } from "../engines/indra.ts";
@@ -33,14 +37,28 @@ export function printRunsSideways(upright: readonly LineBox[], turned: readonly 
   return wide >= SIDEWAYS.minWideLines && wide >= SIDEWAYS.minGain * Math.max(1, wideLines(upright));
 }
 
+/** A page turned upright, with the quarter turn it lay at as Indra counts (uprightQuarter). */
+export type Turned = { canvas: Canvas; rotation: 90 | 270 };
+
 /**
- * `canvas` turned a quarter when its print runs sideways, else null. Which
- * way does not matter: Indra reads a page given upside down by itself.
+ * `canvas` turned upright when Indra reads it as lying a quarter turn, else
+ * null. The caller reads the turned page again: on 1 of 86 turned pages Indra
+ * named the quarter turn the wrong way round, and its second reading (180)
+ * showed it (bench/RESULTS.md, "Pages Indra reads as turned").
+ */
+export function turnedByIndra(canvas: Canvas, page: IndraPage): Turned | null {
+  return page.rotation === 90 || page.rotation === 270 ? { canvas: uprightQuarter(canvas, page.rotation), rotation: page.rotation } : null;
+}
+
+/**
+ * `canvas` turned a quarter when its print runs sideways and Indra reads the
+ * page as upright, else null. Which way does not matter: Indra reads a page
+ * given upside down by itself.
  * (ponytail: the whole page is turned, so upright lines beside the sideways
  * print are lost; reading the two regions apart would keep them.)
  */
-export async function turnedIfSideways(indra: IndraOcrService, canvas: Canvas, page: IndraPage): Promise<Canvas | null> {
+export async function turnedIfSideways(indra: IndraOcrService, canvas: Canvas, page: IndraPage): Promise<Turned | null> {
   if (page.rotation !== 0 || page.vertical || page.lines.length > SIDEWAYS.maxUprightLines) return null;
   const turned = uprightQuarter(canvas, QUARTER);
-  return printRunsSideways(page.lines.map((l) => l.box), await indra.detect(turned as never)) ? turned : null;
+  return printRunsSideways(page.lines.map((l) => l.box), await indra.detect(turned as never)) ? { canvas: turned, rotation: QUARTER } : null;
 }

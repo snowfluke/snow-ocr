@@ -10,7 +10,7 @@ import { installIndraAssist, type AssistedPaddle } from "../engines/indra-assist
 import { DENSE_LONG_SIDE, hasMergedLines } from "../engines/dense-print.ts";
 import { FLATTENING, flattenIfBent } from "./page-curl.ts";
 import { indraIsEnough, paddleCannotRead } from "./page-route.ts";
-import { QUARTER, turnedIfSideways } from "./sideways.ts";
+import { turnedByIndra, turnedIfSideways } from "./sideways.ts";
 import type { EngineSession, GpuProvider } from "../engines/session.ts";
 import { fusePage } from "../fusion/fuse-page.ts";
 import { tidyIndraMarkdown, toMarkdown } from "../page/markdown.ts";
@@ -63,24 +63,24 @@ export async function readPage(e: Engines, input: Canvas, paddleResult?: Documen
   let indra = await e.indra.convert(input as never);
   timings.indra = since(t);
 
-  // Print set sideways on a page Indra reads as upright (sideways.ts): the
-  // page is turned a quarter, and every step below reads the turned page. A
-  // PDF page Paddle has read stays as given, because Paddle's reading is on it.
+  // Print that runs sideways (sideways.ts): the page is turned a quarter, and
+  // every step below reads the turned page. A PDF page Paddle has read stays
+  // as given, because Paddle's reading is on it. In quick mode a page Indra
+  // reads as turned stays as given too: Indra reads it by itself.
   let quarter = 0;
   t = performance.now();
-  const turned = paddleResult ? null : await turnedIfSideways(e.indra, input, indra);
+  const turned = paddleResult ? null : ((e.mode === "document" ? turnedByIndra(input, indra) : null) ?? (await turnedIfSideways(e.indra, input, indra)));
   timings.sidewaysCheck = since(t);
   if (turned) {
     t = performance.now();
-    input = turned;
+    input = turned.canvas;
     indra = await e.indra.convert(input as never);
-    quarter = uprightTurn(QUARTER);
+    quarter = uprightTurn(turned.rotation);
     timings.indraTurned = since(t);
   }
 
-  // A bent photo is flattened before the rest reads it (page-curl.ts). If it
-  // is not flattened, a page turned a quarter stays as given for Paddle's
-  // orientation classifier. A PDF page arrives with Paddle's reading already done.
+  // A bent photo is flattened before the rest reads it (page-curl.ts). A PDF
+  // page arrives with Paddle's reading already done.
   if (e.mode === "document" && !paddleResult) {
     t = performance.now();
     const flat = await flattenIfBent(e.stages, e.indra, input, indra);
@@ -92,10 +92,7 @@ export async function readPage(e: Engines, input: Canvas, paddleResult?: Documen
   }
 
   // A tilted page is straightened with Indra's measurement before anything
-  // else reads it, so Paddle and Indra share one upright frame. Quarter turns
-  // stay with Paddle's orientation classifier. (ponytail: a page both turned
-  // a quarter and tilted is read tilted; straightening after Paddle's turn
-  // would cover it.)
+  // else reads it, so Paddle and Indra share one upright frame.
   let canvas = input;
   let tilt = 0;
   if (e.mode === "document" && !paddleResult && indra.rotation === 0 && Math.abs(indra.skew) >= MIN_TILT_DEGREES) {
@@ -118,16 +115,17 @@ export async function readPage(e: Engines, input: Canvas, paddleResult?: Documen
     indra = await e.indra.convert(canvas as never, { detLongSide });
     timings.indraDense = since(t);
   }
-  const page = await readUpright(e, canvas, indra, paddleResult, tilt, t0, timings, detLongSide);
+  const page = await readUpright(e, canvas, indra, paddleResult, tilt, t0, timings, detLongSide, turned !== null);
   return quarter ? { ...page, rotation: (page.rotation + quarter) % 360 } : page;
 }
 
 /**
  * The rest of readPage, on a page that is upright and flat. `detLongSide` is
  * the long side Indra's detector reads the page at in every step: undefined
- * for the model's own, DENSE_LONG_SIDE on dense print.
+ * for the model's own, DENSE_LONG_SIDE on dense print. `turned` is true when
+ * readPage turned the page upright itself.
  */
-async function readUpright(e: Engines, canvas: Canvas, indra: IndraPage, paddleResult: DocumentResult | undefined, tilt: number, t0: number, timings: Record<string, number>, detLongSide: number | undefined): Promise<Page> {
+async function readUpright(e: Engines, canvas: Canvas, indra: IndraPage, paddleResult: DocumentResult | undefined, tilt: number, t0: number, timings: Record<string, number>, detLongSide: number | undefined, turned: boolean): Promise<Page> {
   let t: number;
   const { width, height } = canvas;
 
@@ -148,7 +146,7 @@ async function readUpright(e: Engines, canvas: Canvas, indra: IndraPage, paddleR
     // alone, keeps Paddle's figure rule: on the 94 DocParsingBench
     // manufacturing SOPs, drawings and charts whose text the reference leaves
     // out (bench/RESULTS.md, "Small print fused").
-    const fused = await fusedBlocks(e, big, bigIndra, undefined, timings, detLongSide);
+    const fused = await fusedBlocks(e, big, bigIndra, undefined, timings, detLongSide, turned);
     timings.total = since(t0);
     return { blocks: scaledBlocks(fused.blocks, 1 / 2), markdown: toMarkdown(fused.blocks), source: "fusion-upscaled", rotation: fused.rotation + tilt, width, height, timings };
   }
@@ -156,19 +154,23 @@ async function readUpright(e: Engines, canvas: Canvas, indra: IndraPage, paddleR
     timings.total = since(t0);
     return indraPage(indra, "indra", 1, tilt, width, height, timings);
   }
-  const fused = await fusedBlocks(e, canvas, indra, paddleResult, timings, detLongSide);
+  const fused = await fusedBlocks(e, canvas, indra, paddleResult, timings, detLongSide, turned);
   timings.total = since(t0);
   return { blocks: fused.blocks, markdown: toMarkdown(fused.blocks), source: "fusion", rotation: fused.rotation + tilt, width, height, timings };
 }
 
-/** Paddle's blocks with each line checked against Indra's, in the pixels of `canvas`. */
-async function fusedBlocks(e: Extract<Engines, { mode: "document" }>, canvas: Canvas, indra: IndraPage, paddleResult: DocumentResult | undefined, timings: Record<string, number>, detLongSide: number | undefined): Promise<{ blocks: Block[]; rotation: number }> {
+/**
+ * Paddle's blocks with each line checked against Indra's, in the pixels of
+ * `canvas`. `turned`: the page reader turned `canvas` upright itself; when
+ * Indra then reads it as upright, Paddle does not turn it again.
+ */
+async function fusedBlocks(e: Extract<Engines, { mode: "document" }>, canvas: Canvas, indra: IndraPage, paddleResult: DocumentResult | undefined, timings: Record<string, number>, detLongSide: number | undefined, turned: boolean): Promise<{ blocks: Block[]; rotation: number }> {
   // Indra's detector boxes go to Paddle, so Paddle does not detect the lines again.
   const boxes = !paddleResult ? await detectLines(e.indra, canvas, detLongSide) : [];
 
   let t = performance.now();
   const indraLines = indraPlacedLines(indra);
-  const paddle = paddleResult ?? (await e.assisted(canvas, { lines: indraLines, boxes, detLongSide }));
+  const paddle = paddleResult ?? (await e.assisted(canvas, { lines: indraLines, boxes, detLongSide, upright: turned && indra.rotation === 0 }));
   timings.paddle = since(t);
 
   t = performance.now();

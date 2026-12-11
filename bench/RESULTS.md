@@ -1958,3 +1958,158 @@ pages to score once per release candidate. Pages per type, development /
 final: academic papers 85 / 84, books 47 / 47, slides 42 / 41, magazines
 24 / 23, exam papers 23 / 22, newspapers 20 / 20, textbooks 8 / 8.
 
+## 2026-12-11, the development half: 249 OmniDocBench pages nobody tuned on
+
+`odb-dev.en.json`, NakaNino, document mode, 5 workers. 244 of its pages have
+reference words; the site gives a page without them no word F1, and its
+OmniDocBench score (0.9425) is the mean over the 747 pages that have them.
+
+### Release 1.0.0 against the build with every rule above
+
+The 1.0.0 source (commit 7aa607f, with ppu-indra-ocr 0.3.2) read the same
+pages: 0.9405. The build with every rule above: 0.9405. 46 pages up (+1.25
+page-points), 13 down (-1.25).
+
+| Likely cause (route and dollar-sign count before and after) | Pages | Changed | Page-points | Up / down |
+|---|---|---|---|---|
+| Fused in both, more math signs: the math-token rule | 37 | 37 | +0.25 | 22 / 6 |
+| Fused in both, fewer signs: table dollar signs, confidence floor | 2 | 2 | +0.04 | 1 / 1 |
+| Fused in both, same sign count: confidence floor and others | 96 | 17 | +0.02 | 5 / 2 |
+| Indra's route in both | 66 | 0 | 0 | 0 / 0 |
+| Indra's route before, fused now: the table rule | 43 | 36 | -0.30 | 18 / 4 |
+
+One page holds -0.997 of the table rule's -0.30 (next section). Without it
+the rules gain 1.0 page-point on 244 pages, 0.0041 a page; on the 260 local
+pages, where the rules were found, they gain 2.54, 0.0098 a page.
+
+The site's per-type scores say the same: its mean times the pages with
+reference words, less the 1.0.0-like runs on the 260 local pages, gives
+1.0.0 a mean of 0.9396 on the 487 other pages. So the projections of the
+sections above, which gave unseen pages the local gain, were too high: the
+one for headers left out said 0.9353 and should have said 0.9341 (this
+method, same runs).
+
+The math-token rule on its losing pages: chemistry and physics text, where
+`C`, `H`, `N` and `J` are elements and units (`J = 7.2 Hz` became
+`$J = 7.2$ Hz`; one page lost 57 reference words). Lone capitals as math
+are still a gain on the half: +0.13 (books +0.15, exam papers -0.01,
+academic papers -0.02), from the pages scored with those capitals printed
+as text.
+
+### Pages Indra reads as turned (adopted)
+
+`scihub_s00381-021-05138-3.pdf_3`: a table set sideways, with the journal
+name upright at the top. Indra reads the page as lying a quarter turn and
+reads the table (quick mode: 0.997). The table rule sent the page to Paddle
+as given, and Paddle's page orientation classifier called it upright: the
+table came back as cells of stray letters (0.000). Given the same page
+turned upright, the classifier called it sideways (0.000 again).
+
+So `turnedByIndra` (`src/read/sideways.ts`): in document mode, a page Indra
+reads at rotation 90 or 270 is turned upright before any other step, and
+Indra reads the turned page again. When that second reading says upright,
+Paddle reads the page without its orientation step (`orientation: false`
+for that call); when it does not, Paddle's classifier decides as before.
+
+The 5 sideways-table pages of the half (Mac, 1 worker):
+
+| Page | Quick mode | Before | Now |
+|---|---|---|---|
+| `scihub_s00381-021-05138-3.pdf_3` | 0.997 | 0.000 | 0.998 |
+| `page-2deb83b3` | 0.682 | 0.854 | 0.811 |
+| `page-cb30bac7` | 0.944 | 0.946 | 0.954 |
+| `...s001280000131.pdf_5` | 0.793 | 0.798 | 0.798 |
+| `page-1955f827` (no reference words) | | | |
+
+Keeping such pages on Indra's route instead would score 0.14 less on the
+other three. NakaNino, all sets (all / even / odd):
+
+| Set | Before | Now | Page-points | Pages turned by the rule |
+|---|---|---|---|---|
+| Development half, 244 | 0.9405 (0.9438/0.9371) | 0.9444 (0.9439/0.9449) | +0.96 | 5 |
+| 85 originals | 0.9623 | 0.9623 | 0 | 0 |
+| 175 held-out | 0.9556 | 0.9556 | 0 | 0 |
+| DocParsingBench, 379 | 0.9363 | 0.9363 | 0 | 0 |
+| ParseBench, 461 | 0.8813 | 0.8813 | +0.03 | 1 (`orientedtex`) |
+| 86 previews turned a quarter, either way | 0.9557 (0.9475/0.9637) | 0.9581 (0.9539/0.9621) | +0.20 | 86 |
+| 126 sideways DocUNet photos | 0.8421 | 0.8480 | +0.74 | 126 |
+
+On the five sets of pages given upright the rule turned 6 pages, each of
+them lying a quarter turn. On the turned previews Paddle's classifier had
+turned every page itself, and the fusion then had no Indra lines to check
+against (23 pages up, 14 down).
+
+Page time: the turned previews 19.6 -> 24.4 pages per minute (summed page
+time 1,250 -> 917 s: Paddle no longer reads a page it turned without
+Indra's lines); the sideways photos 32.2 -> 27.9 (1,095 -> 1,307 s: one
+more Indra reading before the page is flattened); the other sets within 1%.
+
+The second reading is needed. On 19 turned pages (the 5 above and 14 of
+the previews) it had the same lines, the same boxes to 0.0 px and the same
+Markdown as the first, so a build without it was measured: the same scores
+on the development half and the sideways photos, at their old speed, but
+the turned previews 0.9581 -> 0.9502. On `page-c7771a62` (a page of number
+tables) Indra named the quarter turn the wrong way round: its first reading
+has mean confidence 0.752 and no readable line, and its reading of the
+page it turned says rotation 180 at 0.932. With the second reading Paddle's
+classifier then turns that page.
+
+The stage table said Paddle's classifier was right on 99.4% of 344 turned
+pages and Indra on 91.9%. 25 of Indra's 28 errors there were turned pages it
+called upright, which this rule leaves to the classifier as before.
+
+### Where the half loses (14.5 page-points before the rule above)
+
+The 13 worst pages hold 45%. Kinds, with page-points lost:
+
+- The reference lost text to the scorer's dollar-sign pairs: The Economist,
+  where one `\$` pairs with the first sign of `$60\%$` 3,163 characters
+  later (`2023.11.18_page_071` 0.33, `2023.12.02_page_062` 0.26,
+  `2024.02.24_page_076` 0.57: a table with 60 signs). Unlimited-OCR-2
+  writes `60%` and a bare `$` too (224 plain percent signs against 5
+  written `\%` on the site's 150 sample pages), so it loses the same words.
+- The reference lost text to the scorer's tag rule: `scihub_jp.2017.29.pdf_0`
+  (0.49) has `<0.001` and, 3,864 characters later, `scores >`; everything
+  between counts as a tag, 550 of its 862 words. Of the 1,344 local pages 4
+  lose 30 words or more this way (843 words). snow-ocr writes `&lt;`, which
+  a Markdown reader needs before a letter, so it does not lose the same
+  words.
+- snow-ocr's own signs pair: `Chicago Tribune_0801 page_019` (0.81; 7
+  literal signs, the first in a market chart the reference leaves out, so
+  23,000 characters of the page fall between two signs),
+  `yanbaopptmerge_e60b...pdf_159` (0.18).
+- Chart and screenshot text on slides: `PPT_session 10_page_023` (0.74, a
+  bar chart with its data table), `PPT_CalculusReview_page_009` (0.60, a
+  legend of number ranges), `PPT_B14_Claeys..._page_010` (0.46, Indra's
+  route).
+- Print with wide letter spacing in a table: `page-ab4f331b` (0.31; `30`
+  read as `3 0`).
+- A reference of 3 to 13 words (two textbook covers, 0.33 and 0.14).
+
+### Measured on the half and the local sets, not adopted
+
+- Literal dollar signs that pair across a blank line or a table, not
+  printed: development half -0.17, held-out -1.02, originals -0.65,
+  DocParsingBench -1.36, ParseBench +1.65. Every literal sign not printed:
+  -0.33, -1.08, -0.67, -1.75, +1.50. The references of OmniDocBench and
+  DocParsingBench pair the same signs, so printing them matches more often
+  than not. The signs stay.
+- The scorer with an escaped `\$` read as a literal sign, on snow-ocr's
+  pages: development half +0.79, held-out +0.21, originals +0.66,
+  DocParsingBench -1.75, ParseBench +1.50. With inline math also kept
+  within one line: +1.84, +0.33, +0.82, -0.23, +1.50. On the site's 146
+  sample pages with both outputs, the second repair moves snow-ocr 1.0.0
+  from 0.9298 to 0.9384 and Unlimited-OCR-2 from 0.9207 to 0.9294: both
+  gain 0.009, and the order does not change.
+- Text of figures with running text (the figure rule leaves out a
+  worksheet box of 218 words on `dpb education_english_00082`, 0.989 ->
+  0.486): 100 words or more -0.12, -0.67, 0, -0.13, -0.30; 60 words at 8
+  words a line -0.12, -0.71, 0, +0.19, 0. Printing every figure's text:
+  -2.09, -2.09, -0.88, -10.34, +0.63.
+- Text without a word of 3 letters beside a figure that is left out (chart
+  legends): +0.67 (one page holds 0.60), -0.01, +0.28, 0. One page is not a
+  basis.
+- Lines both engines read below confidence 0.8 (`simulate-drop.ts`, fused
+  pages): OmniDocBench +0.15 on 260 pages (0.15 / 0.00 by half),
+  DocParsingBench +0.07, ParseBench +0.23.
+

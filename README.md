@@ -267,9 +267,12 @@ flowchart TD
   qsmall -- yes --> big["Indra reads the page at 2x size"]
   qsmall -- no --> quick["Indra reads the page"]
   mode -- document --> indra["Indra reads the whole page:<br>turn, tilt, lines with confidence, inline math"]
-  indra --> side{"Print set sideways: 10 lines or fewer, and<br>the page turned a quarter shows text lines?"}
+  indra --> lying{"Indra reads the page as<br>lying a quarter turn?"}
+  lying -- yes --> upright["Page turned upright, Indra reads it again.<br>When Indra then reads it as upright,<br>Paddle does not turn it again"]
+  lying -- no --> side{"Print set sideways: 10 lines or fewer, and<br>the page turned a quarter shows text lines?"}
   side -- yes --> sideread["Page turned a quarter,<br>Indra reads it again"]
-  side -- no --> bent{"Bent more than 2 degrees, measured upright<br>(a landscape page turned to portrait)?"}
+  side -- no --> bent{"Bent more than 2 degrees<br>(a landscape page turned to portrait)?"}
+  upright --> bent
   sideread --> bent
   bent -- yes --> flat["ArbDR flattens the page, Indra reads it again.<br>A landscape page stays flattened only when<br>Indra is much surer of it"]
   bent -- no --> tilt{"Tilted 1 degree or more?"}
@@ -283,7 +286,7 @@ flowchart TD
   small -- yes --> twice["The page at 2x size: Indra reads it,<br>then Paddle's pipeline as below.<br>A scanned PDF page: Indra alone at 2x"]
   small -- no --> route{"No line with $, no table in Indra's layout, and<br>fewer than 30% of lines below confidence 0.97?<br>Or a script Paddle cannot read?"}
   route -- yes --> indraout["Indra's reading"]
-  route -- no --> paddle["Paddle document pipeline: orientation, layout,<br>tables, formulas, with Indra's lines<br>and its readings at confidence 0.90 or more"]
+  route -- no --> paddle["Paddle document pipeline: orientation (not on a<br>page that was turned upright above), layout,<br>tables, formulas, with Indra's lines<br>and its readings at confidence 0.90 or more"]
   twice --> fusion
   paddle --> fusion["Fusion rules: block rules, Paddle's unsure lines<br>back to Indra, word breaks, inline math,<br>math variables and tokens"]
   big & quick & indraout --> repairs["Text repairs: spacing, zeros,<br>LaTeX commands, the less-than sign"]

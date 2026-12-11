@@ -30,8 +30,8 @@ describe("sideways print", () => {
   test("a page lying a quarter turn is turned, and reads in full", async () => {
     const turned = await turnedIfSideways(indra, uprightQuarter(upright, 270), NO_LINES);
     expect(turned).not.toBeNull();
-    expect([turned!.width, turned!.height]).toEqual([upright.width, upright.height]);
-    expect((await indra.convert(turned as never)).markdown).toContain("Heat Flow in a Thin Rod");
+    expect([turned!.canvas.width, turned!.canvas.height]).toEqual([upright.width, upright.height]);
+    expect((await indra.convert(turned!.canvas as never)).markdown).toContain("Heat Flow in a Thin Rod");
   }, 120_000);
 
   test("an upright page is left as given", async () => {

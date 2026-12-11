@@ -23,8 +23,27 @@ const blockText = (b: Dumped): string =>
 const printed = (b: Dumped) => !(b.kind === "figure" && !b.textIsContent) && !(b.kind === "text" && b.role === "unread-formula") && b.kind !== "formula";
 const isFurniture = (b: Dumped) => b.kind === "text" && b.role === "furniture";
 
+/** A text line with no letter of at least 3 in a row: axis ticks, legend ranges, table-like numbers. */
+const NO_WORD = /^[^\p{L}]*(?:\p{L}{1,2}[^\p{L}]+)*\p{L}{0,2}[^\p{L}]*$/u;
+/** True when the block's centre is inside a left-out figure's box grown by `grow` of its size on each side. */
+function besideFigure(c: Ctx, grow: number): boolean {
+  const cx = (c.block.box.x0 + c.block.box.x1) / 2, cy = (c.block.box.y0 + c.block.box.y1) / 2;
+  return c.page.blocks.some((f) => {
+    if (f.kind !== "figure" || f.textIsContent) return false;
+    const gx = (f.box.x1 - f.box.x0) * grow, gy = (f.box.y1 - f.box.y0) * grow;
+    return cx >= f.box.x0 - gx && cx <= f.box.x1 + gx && cy >= f.box.y0 - gy && cy <= f.box.y1 + gy;
+  });
+}
+const isLooseText = (b: Dumped) => b.kind === "text" && (b.role === "other" || b.role === "list" || b.role === "paragraph");
+const allLinesNoWord = (b: Dumped) => b.kind === "text" && b.lines.length > 0 && b.lines.every((l) => NO_WORD.test(l.segments.map((s) => s.text).join(" ")));
+
 /** Each rule says which printed blocks it would leave out. */
 const RULES: Record<string, (c: Ctx) => boolean> = {
+  "fused: unassigned text beside a left-out figure (box grown 10%)": (c) => c.block.kind === "text" && c.block.debug?.label === "unassigned" && besideFigure(c, 0.1),
+  "fused: unassigned text beside a left-out figure (box grown 30%)": (c) => c.block.kind === "text" && c.block.debug?.label === "unassigned" && besideFigure(c, 0.3),
+  "fused: text without a word of 3 letters, beside a left-out figure (30%)": (c) => isLooseText(c.block) && allLinesNoWord(c.block) && besideFigure(c, 0.3),
+  "fused: text without a word of 3 letters, on a page with a left-out figure": (c) => isLooseText(c.block) && allLinesNoWord(c.block) && c.page.blocks.some((f) => f.kind === "figure" && !f.textIsContent),
+  "fused: text without a word of 3 letters": (c) => c.page.source.startsWith("fusion") && isLooseText(c.block) && allLinesNoWord(c.block),
   "furniture: all": (c) => isFurniture(c.block),
   "furniture: in the top 12% of the page": (c) => isFurniture(c.block) && c.bottom <= 0.12,
   "furniture: in the bottom 12% of the page": (c) => isFurniture(c.block) && c.top >= 0.88,

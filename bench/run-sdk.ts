@@ -90,6 +90,6 @@ const summary = {
   sources,
 };
 await writeFile(path.join(import.meta.dir, "out", `summary-${mode}.json`), JSON.stringify(summary, null, 2));
-// Each page's route and timings, for per-page comparisons between runs.
-await writeFile(path.join(outDir, "pages.json"), JSON.stringify(Object.fromEntries(rows.map((r) => [r.it.id, { source: r.page.source, timings: r.page.timings, f1: r.score?.f1 ?? null }]))));
+// Each page's route, rotation and timings, for per-page comparisons between runs.
+await writeFile(path.join(outDir, "pages.json"), JSON.stringify(Object.fromEntries(rows.map((r) => [r.it.id, { source: r.page.source, rotation: r.page.rotation, timings: r.page.timings, f1: r.score?.f1 ?? null }]))));
 console.log(JSON.stringify(summary, null, 2));

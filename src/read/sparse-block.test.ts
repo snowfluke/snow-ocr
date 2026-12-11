@@ -107,6 +107,14 @@ describe("rereadSparseBlocks", () => {
     expect(reread.lines[0]!.segments[0]!.box).toEqual({ x0: 100, y0: 300, x1: 900, y1: 320 });
     expect(reread.lines[6]!.segments[0]!.text).toBe("line 7 of the paragraph");
   });
+  test("two sparse blocks over the same lines print them once", async () => {
+    // The layout drew two boxes on the paragraph; one holds the line that was found, the other none.
+    const empty = textBlock(HOLE, [], "other");
+    const reader = { convert: async () => inCrop };
+    const out = await rereadSparseBlocks(reader as never, page, [BODY, oneLineFound, empty]);
+    expect(textOf((out[1] as TextBlock).lines).length).toBe(7);
+    expect(out[2]).toBe(empty);
+  });
   test("a page without a sparse block is not read again", async () => {
     const reader = { convert: async () => { throw new Error("no crop should be read"); } };
     const blocks = [BODY, textBlock(HOLE, stack(7, 300))];

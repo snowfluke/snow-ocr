@@ -110,7 +110,8 @@ export async function rereadSparseBlocks(indra: Pick<IndraOcrService, "convert">
     // A crop Indra turns or reads in columns has its boxes on another frame.
     if (read.rotation !== 0 || read.vertical) continue;
     const placed = read.lines.map((l): CropLine => ({ rect: { x0: l.box[0] + x0, y0: l.box[1] + y0, x1: l.box[2] + x0, y1: l.box[3] + y0 }, text: l.text, conf: l.conf }));
-    const lines = rereadLines(block, blocks.filter((b) => b !== block).flatMap(printedRects), placed);
+    // `out`, not `blocks`: two sparse blocks can lie over the same lines, and the second must see what the first took.
+    const lines = rereadLines(block, out.filter((b) => b !== block).flatMap(printedRects), placed);
     if (lines) out[out.indexOf(block)] = { ...block, lines };
   }
   return out;

@@ -65,8 +65,9 @@ export function linesMerged(atDefault: readonly DetBox[], atDense: readonly DetB
  * this share. A merged line overlaps the lines it absorbed in part (`protest`
  * 0.31, `scanbook` 0.77); 0.02 skips about 70% of the ParseBench scans and
  * Benchmars previews, which kept the check's cost (390 ms median on a 1,565 ms
- * page) off them. It also skips the dense newspapers, where the larger side
- * lost points (WSJ preview 0.922 -> 0.902).
+ * page) off them. It also skips the newspaper previews, where the larger side
+ * lost points (WSJ 0.922 -> 0.902); one dense ParseBench newspaper,
+ * `topofthenews`, still passes and reads the same at both sides.
  */
 export const MIN_LINE_OVERLAP = 0.02;
 
@@ -83,8 +84,10 @@ export async function hasMergedLines(indra: IndraOcrService, canvas: Canvas, pag
 /**
  * Runs `read` with Indra's detector at `longSide`, then restores the model's
  * side. (ponytail: sets a field of ppu-indra-ocr's pipeline, which is safe only
- * because a process reads one page at a time; a detector-side option in
- * ppu-indra-ocr would replace it.)
+ * because one Indra service reads one page at a time: the worker and
+ * SnowOcrService queue their jobs, and recognizePdfStream awaits each page. A
+ * detector-side option in ppu-indra-ocr, or its larger pass starting on merged
+ * lines, would replace it.)
  */
 export async function withDetectorSide<T>(indra: IndraOcrService, longSide: number, read: () => Promise<T>): Promise<T> {
   const pipeline = pipelineOf(indra);

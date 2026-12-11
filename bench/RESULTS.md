@@ -1563,19 +1563,24 @@ The thresholds come from the 112 scans above, so this set is not held out.
 | Set (Mac, CPU, 4 workers) | Pages that take it | Before | After |
 |---|---|---|---|
 | ParseBench 461, quick | 3 (`protest`, `scanbook`, `topofthenews`) | 0.8807 (0.8773/0.8842) | 0.8821 (0.8773/0.8869) |
-| Same 3 pages, document | | `protest` 0.184 | `protest` 0.969; others unchanged |
+| ParseBench 461, document | 2 (`protest`, `topofthenews`) | 0.8785 (0.8776/0.8793) | 0.8800 (0.8776/0.8825) |
 | 86 Benchmars previews, quick | 0 | | unchanged |
 
-ParseBench document mode: (0.969 - 0.184) / 461 = +0.0017. The check runs in
-full on 70 of 461 ParseBench pages and 24 of 86 previews, 4.3% to 4.6% of
-quick-mode page time. The dense newspapers do not pass the overlap check,
+Document mode: `protest` 0.184 -> 0.969, `topofthenews` unchanged;
+(0.969 - 0.184) / 461 = +0.0017. The even half does not change, so the
+rule rests on one page, and `protest` is not among the site's 150 published
+sample pages: its gain on the site is unknown. The document baseline is
+NakaNino's run; 4 handwriting and misc pages that did not take the rule differ
+by -0.038 to +0.006 between the two machines. The check runs in full on 70
+of 461 ParseBench pages and 24 of 86 previews: 4.3% to 4.6% of page time in
+quick mode, 1.5% in document mode. The dense newspapers do not pass the overlap check,
 which is wanted: on the WSJ preview the larger side scored 0.902 against
 0.922. Not yet run: OmniDocBench originals and held-out, DocParsingBench,
 the distorted sets (NakaNino).
 
-`paper8col` (5,296 px) took 12.3 times the median page in quick mode before
-this change and 15.2 times after; it is over the site's limit of 10 either
-way.
+`paper8col` (5,296 px) is the slowest ParseBench page in both pool runs
+(NakaNino before, the Mac after), so the two ratios do not compare; its time
+one page at a time is not measured.
 
 ### Fused route on scans: no page signal found
 

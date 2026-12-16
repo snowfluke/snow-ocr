@@ -53,6 +53,18 @@ describe("WorkerPool", () => {
     await expect(p.run("pages", "image", bytes("ok"))).rejects.toThrow("before they were ready");
   });
 
+  // On an empty model cache, workers that start together download the same model files, and one
+  // can load a file another is still writing ("protobuf parsing failed"; CI on 2026-12-16).
+  test("starts one worker, and more only after it is ready", async () => {
+    const slow = { ...config, session: { ...config.session, executionProviders: ["slow-start"] } };
+    const p = new WorkerPool(FAKE, slow, 3, null, () => {});
+    const pages = await Promise.all(Array.from({ length: 3 }, () => p.run("pages", "image", bytes("slow"))));
+    const workers = [...new Map(pages.map((x) => [x[0].markdown, x[0].timings])).values()].sort((a, b) => a.startedAt - b.startedAt);
+    expect(workers.length).toBeGreaterThan(1);
+    expect(workers[1].startedAt).toBeGreaterThanOrEqual(workers[0].readyAt);
+    await p.close();
+  });
+
   test("gives the GPU to no more workers than it has slots", async () => {
     const p = new WorkerPool(FAKE, config, 3, { provider: "cuda", count: 1 }, () => {});
     const pages = await Promise.all(Array.from({ length: 9 }, () => p.run("pages", "image", bytes("slow"))));

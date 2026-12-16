@@ -74,6 +74,14 @@ export class WorkerPool {
   private closing = false;
   /** Workers in a row that exited before they were ready. */
   private failedStarts = 0;
+  /**
+   * Whether a worker has reported ready, so the model files are in the cache. Until then the pool
+   * starts one worker: workers that start together on an empty cache download the same files, and
+   * one can load a file another is still writing ("protobuf parsing failed").
+   * ponytail: costs one worker's start-up time before the others start; drop it when ppu-paddle-ocr
+   * and ppu-indra-ocr write a downloaded model under a temporary name and rename it into place.
+   */
+  private modelsCached = false;
 
   private readonly script: string;
   private readonly config: PoolConfig;
@@ -128,7 +136,8 @@ export class WorkerPool {
     }
     const waiting = this.queue.filter((j) => j.state === "queued").length;
     const spawning = this.live().filter((w) => w.state === "spawning").length;
-    for (let i = spawning; i < waiting && this.live().length < this.maxWorkers; i++) this.spawn();
+    const limit = this.modelsCached ? this.maxWorkers : 1;
+    for (let i = spawning; i < waiting && this.live().length < limit; i++) this.spawn();
   }
 
   private assign(w: Worker, job: Job): void {
@@ -170,6 +179,7 @@ export class WorkerPool {
       case "ready":
         w.startTimer?.stop();
         this.failedStarts = 0;
+        this.modelsCached = true;
         w.state = workerTransition(w.state, "ready");
         this.idle(w);
         return this.pump();

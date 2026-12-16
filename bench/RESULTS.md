@@ -2861,3 +2861,48 @@ On the Mac both first runs stopped at a page with "no page after 300 s".
 The pmset log shows the Mac in idle sleep from 08:40; the pool's timer
 counts time asleep. The same pages read in 12 to 14 s with the Mac awake
 (`caffeinate -i`). Run long benchmarks under `caffeinate -i`.
+
+## 2026-12-16, `install-cuda` on a GB10
+
+First run on the machine: DGX Spark, driver 580.95.05, compute capability
+12.1, CUDA 13.0, cuDNN 9.20 (cu13, from a Python wheel on
+`LD_LIBRARY_PATH`), snow-ocr 1.0.1.
+
+The release build (`ort-1.31.1-linux-arm64-cuda13`) does not load its CUDA
+provider. `ldd -r libonnxruntime_providers_cuda.so` lists 8 undefined
+symbols, all `tma_warp_specialized_generic_moe_gemm_kernelLauncher<Sm120,
+__nv_fp4_e2m1, ...>`, and the test convolution of `install-cuda` fails with
+"OrtSessionOptionsAppendExecutionProvider_Cuda: Failed to load shared
+library". In ONNX Runtime 1.31.1, `cmake/external/cuda_configuration.cmake`
+keeps the SM120 kernels only when an architecture matches `^120([af])?$`, so
+a build for 121 alone defines `EXCLUDE_SM_120` and empties those launchers,
+while `COMPILE_BLACKWELL_SM120_TMA_GROUPED_GEMMS`, set for 120 or 121, keeps
+the MoE dispatcher calling them. The CI job could not see it: the binding
+loads and lists `cuda` without loading the provider library, and the CPU
+run never opens it.
+
+`.github/onnxruntime/sm121-keeps-sm120-kernels.patch` keeps the SM120
+kernels when 121 is requested. Upstream rewrote this gating in
+microsoft/onnxruntime#34089 (in v1.32.0, not in 1.31.1). A build of 1.31.1
+with the patch, made on the machine (NGC `pytorch:25.11-py3` container,
+`CMAKE_CUDA_ARCHITECTURES=121`, flash and memory-efficient attention left
+on), has only `Provider_GetHost` undefined, which ONNX Runtime provides when
+it loads the library. The test convolution returns 45, 54, 81, 90 on the
+GPU.
+
+With that build, the 86 pages of benchmars' set, one at a time:
+
+| | p50 | p95 | Total |
+|---|---|---|---|
+| CPU | 1155 ms | 4127 ms | 139.0 s |
+| GPU | 884 ms | 3850 ms | 115.6 s |
+
+Only Paddle's layout model and ArbDR run on the GPU, as on x64, so the whole
+run is 1.2 times faster. 51 of the 86 pages have the same Markdown as on the
+CPU; the other 35 were not scored.
+
+The workflow now applies the patch and, before the CPU check, runs
+`ldd -r` on the provider library with the CUDA toolkit's `libcuda.so` stub
+in place of the driver, and fails on any undefined symbol other than
+`Provider_GetHost`. On the release build's library that check reports the 8
+symbols; on the patched build's it passes.

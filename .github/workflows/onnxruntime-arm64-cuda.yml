@@ -10,9 +10,9 @@
 # (.github/onnxruntime/sm121-keeps-sm120-kernels.patch): without it the CUDA
 # provider library has undefined symbols and does not load.
 #
-# The runner has no GPU, so this job checks that the build loads, lists the
-# CUDA backend and reads a model on the CPU. Reading on the GPU must be
-# checked on a GB10.
+# The runner has no GPU, so this job checks that the CUDA provider library
+# has no undefined symbols, that the build loads, lists the CUDA backend and
+# reads a model on the CPU. Reading on the GPU must be checked on a GB10.
 #
 # Run it by hand (workflow_dispatch). The machine that uses the build needs
 # an NVIDIA driver for CUDA 13 (580 or later), the CUDA 13 runtime and cuDNN 9.
@@ -109,6 +109,28 @@ jobs:
             [ -f "$out/$f" ] || cp "build/Linux/Release/$f" "$out/"
           done
           ls -la "$out"
+
+      # The 1.31.1 build without the patch passed every other check here and
+      # failed on the GB10: dlopen of the CUDA provider stops at the first
+      # undefined symbol, and ONNX Runtime falls back to the CPU. The runner
+      # has no driver, so the CUDA toolkit's stub stands in for libcuda.so.1.
+      # Provider_GetHost is the one symbol that ONNX Runtime itself provides
+      # when it loads the library.
+      - name: Check the CUDA provider library has no undefined symbols
+        run: |
+          stub="$RUNNER_TEMP/libcuda-stub"
+          mkdir -p "$stub"
+          ln -sf "/usr/local/cuda-$CUDA_VERSION/lib64/stubs/libcuda.so" "$stub/libcuda.so.1"
+          lib="$GITHUB_WORKSPACE/out/linux-arm64/libonnxruntime_providers_cuda.so"
+          out=$(LD_LIBRARY_PATH="$stub:/usr/local/cuda-$CUDA_VERSION/lib64" ldd -r "$lib" 2>&1)
+          echo "$out" | grep 'not found' && { echo "::error::libraries not found for $lib"; exit 1; }
+          undefined=$(echo "$out" | grep '^undefined symbol:' | grep -v 'undefined symbol: Provider_GetHost' || true)
+          if [ -n "$undefined" ]; then
+            echo "$undefined"
+            echo "::error::$(echo "$undefined" | wc -l) undefined symbols in libonnxruntime_providers_cuda.so"
+            exit 1
+          fi
+          echo "no undefined symbols besides Provider_GetHost"
 
       - name: Check the binding loads, lists CUDA and reads a model on the CPU
         working-directory: onnxruntime/js/node

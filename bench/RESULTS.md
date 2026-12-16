@@ -2162,7 +2162,6 @@ floor stays: it gains 0.74 on the ParseBench pages.
 Quick mode with this build: DocParsingBench 0.8925 at 133 pages per minute,
 ParseBench 0.8821 at 175.
 
-
 ## 2026-12-12, text blocks with few lines (adopted)
 
 `src/read/sparse-block.ts`. Indra's detector reads the whole page at a long
@@ -2906,3 +2905,31 @@ The workflow now applies the patch and, before the CPU check, runs
 in place of the driver, and fails on any undefined symbol other than
 `Provider_GetHost`. On the release build's library that check reports the 8
 symbols; on the patched build's it passes.
+
+## 2026-12-16, the site's run of 1.2.0
+
+Benchmars published snow-ocr 1.2.0 (CPU) on 2026-12-16 (`data/ocr_v2.en.json`, `updated` 2026-12-16). Only snow-ocr and OCRia were run again; every other engine has the numbers of 2026-12-10.
+
+| | Word F1 | OmniDocBench | ParseBench | DocParsingBench | Pages/min | CPU s a page |
+|---|---|---|---|---|---|---|
+| Unlimited-OCR-2 | 0.93775 | 0.9538 | 0.9268 | 0.9186 | 7.0 | 10.1 |
+| snow-ocr 1.2.0 | 0.93660 | 0.9506 | 0.9117 | 0.9365 | 40.8 | 4.01 |
+| snow-ocr 1.0.0 | 0.92379 | 0.9425 | 0.9077 | 0.9049 | 48.9 | 3.07 |
+
+Gap to Unlimited-OCR-2: 0.00115 a page, about 1.8 page-points (0.00115 x 1,557 scored pages). Per dataset, in page-points (difference x pages): OmniDocBench -0.0031 x 747 = -2.3, ParseBench -0.0151 x 420 = -6.3, DocParsingBench +0.0179 x 390 = +7.0.
+
+Gain over 1.0.0 per dataset, site against local:
+
+| | Site | Local |
+|---|---|---|
+| OmniDocBench | +0.0081 | +0.0084 (510 pages of orig, heldout and dev) |
+| DocParsingBench | +0.0316 | +0.0320 |
+| ParseBench | +0.0040 (+1.68 page-points) | +3.60 page-points on 461 pages |
+
+The ParseBench difference is the page set, not the reading. Per category the gains agree within 0.1 page-points, except text_sparse: local 12 pages +1.68, site 2 pages 0.00 (`out/render/pb-cat.ts`). The site's 420 pages are not a uniform sample of our 461 (multilang 10 against 22, sparse 2 against 12, dense 10 against 9). The earlier statement "+3.28 site page-points" scaled 461 to 420 uniformly and was wrong.
+
+Reproduction: on the 125 site sample pages from sets we already read, the site's published 1.2.0 text is the same as our local output (r15 runs, png-pb) on 110, apart from whitespace. 15 differ: 14 have the same F1, and dpb__manufacturing_operation_sop_00055 scores 0.800 on the site against 0.781 locally. The F1 sums are 114.519 and 114.500 (`out/render/site-vs-local.ts`). The other 25 sample pages are not in our read sets and were skipped without reading.
+
+Tuning check. The site's "snow-ocr tuning" breakdown splits 245 never-tuned OmniDocBench pages from the rest. snow-ocr minus Unlimited-OCR-2: -0.0038 on the 245 pages; about -0.0029 on the other OmniDocBench pages ((F1 x 747 - F1_untuned x 245) / 502, for both engines: 0.9534 against 0.9563). The tuned pages are 0.0009 a page better, about 0.2 page-points on 245 pages. Most of the gain holds on pages never used for tuning.
+
+Speed: pages per minute fell 17% (48.9 to 40.8), batch pages per minute 21% (189 to 150), median page time rose 37% (806 to 1,107 ms). The README estimate of 8% was wrong.

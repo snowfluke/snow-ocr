@@ -11,16 +11,19 @@ snow-ocr reads images and PDF files and writes each page as Markdown, with table
 
 ## Results
 
-Word F1 on the [Benchmars](https://benchmars.devoutsys.com/) OCR set, as the site published it on 2026-12-10. The set has 1,565 English pages: 755 from OmniDocBench, 420 from ParseBench and 390 from DocParsingBench.
+Word F1 on the [Benchmars](https://benchmars.devoutsys.com/) OCR set, as the site published it on 2026-12-16. The set has 1,565 English pages: 755 from OmniDocBench, 420 from ParseBench and 390 from DocParsingBench.
 
-| Engine | Word F1 | Pages per minute |
-|---|---|---|
-| Unlimited-OCR-2, SGLang, on an NVIDIA GB10 GPU | **0.9377** | 7.0 |
-| snow-ocr 1.0.0, on the CPU | 0.9238 | 48.9 |
-| Indra OCR 1.2 alone | 0.8860 | 93.6 |
-| PaddleOCR Document, PP-OCRv6 medium | 0.8855 | 5.4 |
+| Engine | Word F1 | OmniDocBench | ParseBench | DocParsingBench | Pages per minute |
+|---|---|---|---|---|---|
+| Unlimited-OCR-2, SGLang, on an NVIDIA GB10 GPU | **0.9377** | **0.9538** | **0.9268** | 0.9186 | 7.0 |
+| snow-ocr 1.2.0, on the CPU | 0.9366 | 0.9506 | 0.9117 | **0.9365** | 40.8 |
+| snow-ocr 1.0.0, on the CPU (site run of 2026-12-10) | 0.9238 | 0.9425 | 0.9077 | 0.9049 | 48.9 |
+| Indra OCR 1.2 alone | 0.8860 | 0.8735 | 0.9116 | 0.8825 | 93.6 |
+| PaddleOCR Document, PP-OCRv6 medium | 0.8855 | 0.8882 | 0.8847 | 0.8811 | 5.4 |
 
-The site has not read this version. The table below is our measurement on the pages we hold, with the site's scoring rules: a document read on the CPU of a 6-core laptop, 5 workers of 2 threads. [bench/README.md](bench/README.md) tells how we measured, and [bench/RESULTS.md](bench/RESULTS.md) has every run.
+The rules of snow-ocr were tuned on most of these pages. 245 OmniDocBench pages were never used to tune it, and the site gives every engine's score on them: snow-ocr 1.2.0 0.9449, Unlimited-OCR-2 0.9487.
+
+The table below is our measurement on the pages we hold, with the site's scoring rules: a document read on the CPU of a 6-core laptop, 5 workers of 2 threads. [bench/README.md](bench/README.md) tells how we measured, and [bench/RESULTS.md](bench/RESULTS.md) has every run.
 
 | Set | snow-ocr 1.0.0 | 1.1.0 | This version (1.2.0) |
 |---|---|---|---|
@@ -32,9 +35,9 @@ The site has not read this version. The table below is our measurement on the pa
 | 130 DocUNet document photos (cropped to the page), against an earlier version's reading of the flat scans | 0.8547 | 0.8512 | not read |
 | The same photos taken sideways (126 portrait photos turned a quarter) | 0.8358 | 0.8480 | not read |
 
-1.1.0 read 37 to 46 pages per minute on the OmniDocBench and DocParsingBench sets, 80 on ParseBench and 28 to 37 on the photos. This version reads about 8% fewer pages per minute (an estimate, not a run on that laptop): the pages Indra reads alone, 15.6% of the reading time, take 53% longer, because Paddle's layout checks them for chart text (0.156 x 0.53 = 0.083).
+1.1.0 read 37 to 46 pages per minute on the OmniDocBench and DocParsingBench sets, 80 on ParseBench and 28 to 37 on the photos. On the Benchmars machine, 1.2.0 reads 17% fewer pages per minute than 1.0.0 (40.8 against 48.9) and uses 31% more CPU time a page (4.01 s against 3.07 s). Part of the cause is that Paddle's layout now checks the pages Indra reads alone for chart text.
 
-The rules of 1.1.0 and this version were tuned on the first five sets; the first 244 pages were read for the first time with 1.1.0. 245 more OmniDocBench pages stay unread as a last test. On the ParseBench pages, most of the gain over 1.0.0 is on the 72 pages that our analyses looked at; on the other 389 it is 0.0006 a page. The ParseBench images are 200 dpi PNG renders, which give the site's published output for 1.0.0 on all 40 of its sample pages; until 1.1.0 we read JPEG renders, on which 1.1.0 scored 0.8823 and this version 0.8860. Quick mode reads the DocParsingBench pages at 0.8925 and the ParseBench pages at 0.8821 (both 1.1.0, JPEG renders), at 2 to 3 times the pages per minute.
+The rules of 1.1.0 and this version were tuned on the first five sets; the first 244 pages were read for the first time with 1.1.0. The 245 OmniDocBench pages of the last test were not read by us; the site reads them. On the ParseBench pages, most of the gain over 1.0.0 is on the 72 pages that our analyses looked at; on the other 389 it is 0.0006 a page. Our 461 ParseBench pages include 12 sparse pages, and the site's 420 include 2 of them, so the site's ParseBench gain (+0.0040) is half of ours. The ParseBench images are 200 dpi PNG renders, which give the site's published output for 1.0.0 on all 40 of its sample pages; until 1.1.0 we read JPEG renders, on which 1.1.0 scored 0.8823 and this version 0.8860. Quick mode reads the DocParsingBench pages at 0.8925 and the ParseBench pages at 0.8821 (both 1.1.0, JPEG renders), at 2 to 3 times the pages per minute.
 
 Text lines (`ocr`, `recognize`): word F1 of each page's lines, against the same references. Text lines have no layout, tables or math, so they score lower than a document read of the same pages.
 

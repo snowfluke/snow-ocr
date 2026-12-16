@@ -6,6 +6,10 @@
 # Runtime's library and the CUDA provider libraries, as one tarball with its
 # SHA-256.
 #
+# ONNX Runtime 1.31.1 needs a patch for a build with only architecture 121
+# (.github/onnxruntime/sm121-keeps-sm120-kernels.patch): without it the CUDA
+# provider library has undefined symbols and does not load.
+#
 # The runner has no GPU, so this job checks that the build loads, lists the
 # CUDA backend and reads a model on the CPU. Reading on the GPU must be
 # checked on a GB10.
@@ -56,12 +60,22 @@ jobs:
         with:
           node-version: 22
 
+      # This repository, for the patch only. Before the ONNX Runtime checkout,
+      # which goes into a folder of the workspace.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/onnxruntime
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: microsoft/onnxruntime
           ref: v${{ env.ORT_VERSION }}
           submodules: recursive
           path: onnxruntime
+
+      - name: Patch ONNX Runtime so a 121-only build keeps the SM120 kernels
+        working-directory: onnxruntime
+        run: git apply --verbose "$GITHUB_WORKSPACE/.github/onnxruntime/sm121-keeps-sm120-kernels.patch"
 
       # Flash and memory-efficient attention are left out: they are kernels for
       # language models, which snow-ocr does not run, and they take most of the

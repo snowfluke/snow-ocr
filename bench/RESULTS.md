@@ -2933,3 +2933,22 @@ Reproduction: on the 125 site sample pages from sets we already read, the site's
 Tuning check. The site's "snow-ocr tuning" breakdown splits 245 never-tuned OmniDocBench pages from the rest. snow-ocr minus Unlimited-OCR-2: -0.0038 on the 245 pages; about -0.0029 on the other OmniDocBench pages ((F1 x 747 - F1_untuned x 245) / 502, for both engines: 0.9534 against 0.9563). The tuned pages are 0.0009 a page better, about 0.2 page-points on 245 pages. Most of the gain holds on pages never used for tuning.
 
 Speed: pages per minute fell 17% (48.9 to 40.8), batch pages per minute 21% (189 to 150), median page time rose 37% (806 to 1,107 ms). The README estimate of 8% was wrong.
+
+## 2026-12-16, phone photos: Real5-OmniDocBench
+
+[Real5-OmniDocBench](https://huggingface.co/datasets/PaddlePaddle/Real5-OmniDocBench) (Apache-2.0, ECCV 2026) photographs the 1,355 OmniDocBench v1.5 pages under five conditions; every condition except Scanning was "manually captured with handheld mobile devices". `bench/make-real5-sets.ts` lists the photos of the pages we had already read (originals, held-out and development halves; 436 of 510, the 74 `page-<uuid>` ids are not in Real5: 43 academic papers, 24 books, 7 other), so no photo of the sealed final half was fetched. `bench/fetch-real5.ts` downloaded the Warping, Illumination and Skew photos (1,308 files, 4.43 GB, each checked against its size and sha256) to NakaNino. The photos are 2160 x 3840 to 4032 x 3024 and show the desk or wall around the page.
+
+snow-ocr 1.2.0 as shipped, document mode, NakaNino CPU, 5 workers x 2 threads; references and scorer as for the digital pages; digital F1 from the r15 runs of the same pages (`out/render/real5-cmp.ts`). 431 of 436 pages are scored (5 have no reference words).
+
+| Condition | Digital | Photo | Difference a page | Page-points | Pages > 0.1 worse | Pages/min | Peak MiB |
+|---|---|---|---|---|---|---|---|
+| Warping, orig + heldout (231) | 0.9584 | 0.9212 | -0.0371 | -8.58 | 28 | | |
+| Warping, dev (200) | 0.9435 | 0.9083 | -0.0352 | -7.05 | 22 | 31.7 | 11,764 |
+| Illumination, orig + heldout | 0.9584 | 0.8956 | -0.0628 | -14.50 | 49 | | |
+| Illumination, dev | 0.9435 | 0.8846 | -0.0589 | -11.78 | 34 | 33.4 | 12,378 |
+| Skew, orig + heldout | 0.9584 | 0.8844 | -0.0740 | -17.10 | 32 | | |
+| Skew, dev | 0.9435 | 0.8579 | -0.0856 | -17.12 | 40 | 25.8 | 12,481 |
+
+Pages read almost blank (photo F1 < 0.2, digital > 0.8; `out/render/real5-lost.ts`): Warping 1 page (1.00 of 15.63 page-points lost), Illumination 2 (1.73 of 26.27), Skew 14 (12.83 of 34.22, 38%). Two of the Skew pages, looked at: a Putnam solutions page and a reference list, each turned about 15 to 20 degrees and seen at an angle, with the page on about two thirds of the frame; snow-ocr printed 32 and 3 bytes. Slowest page 77 s (Skew), under the 300 s limit.
+
+No rule was changed for this run. Rules for photos are to be designed on the orig + heldout half and adopted only if they also hold on the dev half.

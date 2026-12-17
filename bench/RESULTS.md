@@ -3069,3 +3069,16 @@ The 53 design-half scans (`pb-ocr`, half A), full-page mode, block HTML joined i
 | Surya 2.5 | 0.9036 |
 
 Surya - snow-ocr +0.97 page-points; better by more than 0.02 on 24 pages, worse on 8 (worst `mariage` 0.70 -> 0.30, `bold` 0.96 -> 0.70; best `routier` 0.60 -> 0.87); the better of the two per page +1.96. Not yet measured: Surya on other page types, a rule that picks its pages or blocks, and half B.
+
+## PP-DocLayoutV4 again, with the current pipeline (not adopted)
+
+ppu-paddle-ocr 6.12.0's `LAYOUT_V4_MODEL_URL` (PP-DocLayoutV4, about 137 MB, quadrilateral boxes and reading order) in place of snow-ocr's int8-backbone V3, everything else as `main` (branch `layout-v4`, switch `SNOW_LAYOUT=v4`). Mac, design pages, against r18 (same code with V3, NakaNino; `out/render/v4-cmp.ts`):
+
+| Set | V3 | V4 | Page-points | Better / worse (> 0.02) |
+|---|---|---|---|---|
+| OmniDocBench originals (85) | 0.9619 | 0.9609 | -0.08 | 0 / 1 |
+| OmniDocBench held-out (175) | 0.9566 | 0.9507 | -1.02 (Textbook -0.72) | 0 / 7 |
+| DocParsingBench A (195) | 0.9293 | 0.9350 | +1.11 | 16 / 10 |
+| ParseBench A (227) | 0.9016 | 0.9014 | -0.06 | 5 / 4 |
+
+At the site's page counts about -1.0 (OmniDocBench -1.10 x 747/260 = -3.2, DocParsingBench +1.11 x 390/195 = +2.2, ParseBench -0.1). V4 gains on DocParsingBench and loses on OmniDocBench; choosing by dataset would fit the benchmark. Mac, 5 workers: 23 to 30 pages/min, peak 2.7 to 3.1 GB. The photo sets were not run (their images are on NakaNino).

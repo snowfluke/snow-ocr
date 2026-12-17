@@ -3010,3 +3010,20 @@ The photo gain holds on pages not used to design the rule (+19.47 on 600 develop
 A PDF render's margin is its own paper (0 on 62 of 73 digital pages). The 11 digital pages above 10 have coloured or dark borders (ParseBench `skew3`, a skewed scan, measures 255). At a limit of 5, 10 or 20 the rule keeps 510, 509 or 503 of 512 photos and takes 11, 11 or 8 of 73 digital pages; 10 is used (`PHOTO_MIN_CONTRAST`). On the design half (forced-flat outputs): photos +17.20 page-points (Skew +11.73, Warping +1.07, Illumination +4.40), digital pages flattened 2 of 260 (0.00).
 
 OpenOCRv2 (arXiv 2612.19433, Apache-2.0 weights, PyTorch, CPU) on the six blank Skew design pages as photographed: mean F1 0.554 (0.32 to 0.85), against 0.048 for 1.2.0 and 0.939 for 1.2.0 on the ArbDR-flattened photo; 4 to 42 s a page. It finds the tilted lines Indra misses, but reads them worse than flattening does.
+
+### The background rule on the development half and every digital set (r17)
+
+`takesFlattening`: bend above 2, or coverage under 0.9 with the paper more than 10 brighter than what lies outside the page. NakaNino, 3 workers, against 1.2.0 (`out/render/r16-cmp.ts out/nn/r17 r17`):
+
+| Set | Pages | Flattened | Page-points | Coverage-only rule (r16) |
+|---|---|---|---|---|
+| Skew photos, development | 200 | 149 | +14.34 | +14.34 |
+| Warping photos, development | 200 | 168 | +0.83 | +0.83 |
+| Illumination photos, development | 200 | 126 | +4.30 | +4.30 |
+| OmniDocBench originals, held-out, development | 504 | 6 | -0.32 | -0.44 |
+| DocParsingBench A / B | 195 / 184 | 3 / 2 | -0.02 / -0.03 | -1.14 / -0.36 |
+| ParseBench A / B | 227 / 234 | 9 / 2 | -0.21 / -0.12 | -0.51 / -0.70 |
+
+The development photos have been read with both rules (r16, r17); the photo outcome is the same page for page. Four digital pages carry most of the remaining loss (two OmniDocBench development pages, ParseBench `anthropicFirstPage` and the scan `glitch`, together about -0.6). At the site's page counts about -0.8 page-points (OmniDocBench -0.32 x 747/504 = -0.47, DocParsingBench -0.05, ParseBench about -0.30).
+
+Speed, NakaNino, 3 workers, the 175 held-out pages back to back: 1.2.0 33.58 pages/min (median 3,584 ms), the rule 30.60 (4,032 ms), 8.9% fewer pages a minute with 2 pages flattened. flatLimitDegrees 0 makes ArbDR redraw every portrait page to give the mapping; ppu-paddle-ocr has no measure-only call.

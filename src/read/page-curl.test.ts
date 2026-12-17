@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { createCanvas } from "@napi-rs/canvas";
-import { backgroundContrast, pageCoverage, takesFlattening } from "./page-curl.ts";
+import { backgroundContrast, borderContrast, isFramedPhoto, pageCoverage } from "./page-curl.ts";
 
 /** A mapping that puts the flattened page into the photo at a scale, from an offset. */
 const scaled = (scale: number, dx = 0, dy = 0) => ({ pointToSource: (x: number, y: number) => ({ x: dx + x * scale, y: dy + y * scale }) });
@@ -40,17 +40,23 @@ describe("backgroundContrast", () => {
   });
 });
 
-describe("takesFlattening", () => {
-  test("flattens a bent page", () => {
-    expect(takesFlattening({ bend: 3, coverage: 1, contrast: null })).toBe(true);
+describe("borderContrast", () => {
+  test("is the paper's brightness above a darker border", () => {
+    expect(borderContrast(framed(150))).toBeCloseTo(105, -1);
   });
-  test("flattens a flat page shown with background around it", () => {
-    expect(takesFlattening({ bend: 1, coverage: 0.7, contrast: 60 })).toBe(true);
+  test("is 0 when the border is the page's white paper", () => {
+    expect(borderContrast(framed(255))).toBe(0);
   });
-  test("leaves a flat page whose margin is its own paper", () => {
-    expect(takesFlattening({ bend: 1, coverage: 0.7, contrast: 0 })).toBe(false);
+});
+
+describe("isFramedPhoto", () => {
+  test("is a flat page shown with darker background around it", () => {
+    expect(isFramedPhoto({ coverage: 0.7, contrast: 60 })).toBe(true);
   });
-  test("leaves a flat page that fills the image", () => {
-    expect(takesFlattening({ bend: 1, coverage: 0.97, contrast: 60 })).toBe(false);
+  test("is not a page whose margin is its own paper", () => {
+    expect(isFramedPhoto({ coverage: 0.7, contrast: 0 })).toBe(false);
+  });
+  test("is not a page that fills the image", () => {
+    expect(isFramedPhoto({ coverage: 0.97, contrast: 60 })).toBe(false);
   });
 });

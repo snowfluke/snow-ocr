@@ -27,7 +27,7 @@ export async function openEngines(mode: ReadMode, session: EngineSession, gpu: G
   const indra = await openIndra(session);
   if (mode === "quick") return { mode, indra, stages: lazyStages(session, gpu, FLATTENING) };
   const paddle = await openPaddle(session, gpu, FLATTENING);
-  return { mode, indra, paddle, assisted: installIndraAssist(paddle, indra), stages: stagesOf(paddle) };
+  return { mode, indra, paddle, assisted: installIndraAssist(paddle, indra), stages: stagesOf(paddle, session, gpu, FLATTENING) };
 }
 
 export async function closeEngines(e: Engines): Promise<void> {

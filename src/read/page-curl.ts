@@ -5,11 +5,12 @@
 // ArbDR's own measures decide: its first stage finds the page in the photo and
 // normalizes its scale and rotation, its second stage predicts the page's bend
 // as a control grid, and a flat page's grid is a straight lattice. A portrait
-// page is flattened when the bend is above FLAT_MAX_BEND, or when the page
-// covers less than PHOTO_MAX_COVERAGE of the image and what lies around it is
-// darker than its paper (PHOTO_MIN_CONTRAST): a photo of a flat page with the
-// desk around it, often turned and seen at an angle, which Indra cannot
-// measure a tilt on (bench/RESULTS.md, "skewed photos read almost
+// page is flattened when the bend is above FLATTENING.flatLimitDegrees (flat
+// pages measure a median 0.7, DocUNet photos 3.9), or when its border is
+// darker than its paper (borderContrast, no model) and ArbDR then finds the
+// page covering less than PHOTO_MAX_COVERAGE of the image with a darker
+// background around it (isFramedPhoto): a photo of a flat page on a desk,
+// often turned and seen at an angle, which Indra cannot measure a tilt on (bench/RESULTS.md, "skewed photos read almost
 // blank"; on the design half of Real5-OmniDocBench +17.45 page-points on 693
 // photos, -0.08 on 260 digital pages). A page Indra
 // found turned a quarter is measured upright: on the 126 portrait DocUNet
@@ -39,15 +40,13 @@ import type { Flattening, PaddleStages } from "../engines/paddle.ts";
 import type { Rect } from "../fusion/geometry.ts";
 
 /**
- * ppu-paddle-ocr's unwarping options. ArbDR flattens every page it is given
- * (flatLimitDegrees 0), so the mapping is there to measure the page's
- * coverage; takesFlattening then decides. `skipLandscape` stays on: a
- * landscape page reaches ArbDR only turned to portrait.
+ * The flatten rule for bent pages as ppu-paddle-ocr's unwarping options.
+ * `skipLandscape` stays on: a landscape page reaches ArbDR only turned to
+ * portrait. A flat page that looks photographed goes through
+ * PaddleStages.unwarpFlat, which has no limit.
  */
-export const FLATTENING: Flattening = { method: "arbdr", flatLimitDegrees: 0, skipLandscape: true };
+export const FLATTENING: Flattening = { method: "arbdr", flatLimitDegrees: 2, skipLandscape: true };
 
-/** ArbDR bend, in degrees, above which a page counts as bent: flat pages measure a median 0.7, DocUNet photos 3.9. */
-export const FLAT_MAX_BEND = 2;
 /**
  * Share of the image the page covers below which the image shows background
  * around the page. The value of the 2026-12-08 gate (FLATTEN_MAX_COVERAGE,
@@ -92,28 +91,49 @@ function insideQuad(p: Point, q: readonly Point[]): boolean {
 
 const quantile = (v: number[], p: number) => v.sort((a, b) => a - b)[Math.min(v.length - 1, Math.floor(p * (v.length - 1)))];
 
+/** Luma (0-255) of every pixel of a copy of `image` CONTRAST_ROWS tall, row by row. */
+function smallLuma(image: Canvas): { width: number; luma: number[] } {
+  const scale = CONTRAST_ROWS / image.height;
+  const width = Math.max(1, Math.round(image.width * scale));
+  const small = createCanvas(width, CONTRAST_ROWS);
+  small.getContext("2d").drawImage(image, 0, 0, width, CONTRAST_ROWS);
+  const px = small.getContext("2d").getImageData(0, 0, width, CONTRAST_ROWS).data;
+  const luma: number[] = [];
+  for (let i = 0; i < px.length; i += 4) luma.push(0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]);
+  return { width, luma };
+}
+
 /**
  * The page's paper brightness (90th percentile luma inside `quad`) minus the
  * median luma outside it, on a copy CONTRAST_ROWS tall; null when nothing of
  * the image lies outside the page.
  */
 export function backgroundContrast(image: Canvas, quad: readonly Point[]): number | null {
+  const { width, luma } = smallLuma(image);
   const scale = CONTRAST_ROWS / image.height;
-  const w = Math.max(1, Math.round(image.width * scale));
-  const small = createCanvas(w, CONTRAST_ROWS);
-  small.getContext("2d").drawImage(image, 0, 0, w, CONTRAST_ROWS);
-  const px = small.getContext("2d").getImageData(0, 0, w, CONTRAST_ROWS).data;
   const q = quad.map((p) => ({ x: p.x * scale, y: p.y * scale }));
   const outside: number[] = [], inside: number[] = [];
-  for (let y = 0; y < CONTRAST_ROWS; y++) {
-    for (let x = 0; x < w; x++) {
-      const i = (y * w + x) * 4;
-      const luma = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
-      (insideQuad({ x: x + 0.5, y: y + 0.5 }, q) ? inside : outside).push(luma);
-    }
-  }
+  luma.forEach((l, i) => (insideQuad({ x: (i % width) + 0.5, y: Math.floor(i / width) + 0.5 }, q) ? inside : outside).push(l));
   if (!outside.length || !inside.length) return null;
   return quantile(inside, 0.9) - quantile(outside, 0.5);
+}
+
+/** Share of the image's width and height, at each edge, that counts as its border. */
+const BORDER_SHARE = 0.05;
+
+/**
+ * The image's paper brightness (90th percentile luma of the whole image) minus
+ * the median luma of its border strip: no ArbDR call, so it can run on every
+ * page. 0 when the border is the page's own white margin.
+ */
+export function borderContrast(image: Canvas): number {
+  const { width, luma } = smallLuma(image);
+  const bx = Math.max(1, Math.round(width * BORDER_SHARE)), by = Math.max(1, Math.round(CONTRAST_ROWS * BORDER_SHARE));
+  const border = luma.filter((_, i) => {
+    const x = i % width, y = Math.floor(i / width);
+    return x < bx || x >= width - bx || y < by || y >= CONTRAST_ROWS - by;
+  });
+  return quantile([...luma], 0.9) - quantile(border, 0.5);
 }
 
 /** The flattened page's corners on the image ArbDR was given. */
@@ -122,12 +142,12 @@ export function pageQuad(mapping: Pick<UnwarpMapping, "pointToSource">, page: Si
 }
 
 /**
- * True when a portrait page ArbDR measured is to be read flattened: bent, or a
- * photo of a page with a darker background around it. Coverage alone took PDF
- * renders with white margins too, and cost about 3.3 Benchmars page-points.
+ * True when a flat portrait page is a photo to be read flattened: the page
+ * covers less than PHOTO_MAX_COVERAGE of the image and what lies around it is
+ * darker than its paper. Coverage alone took PDF renders with white margins
+ * too, and cost about 3.3 Benchmars page-points.
  */
-export function takesFlattening(m: { bend: number; coverage: number; contrast: number | null }): boolean {
-  if (m.bend > FLAT_MAX_BEND) return true;
+export function isFramedPhoto(m: { coverage: number; contrast: number | null }): boolean {
   return m.coverage < PHOTO_MAX_COVERAGE && m.contrast !== null && m.contrast > PHOTO_MIN_CONTRAST;
 }
 
@@ -163,28 +183,33 @@ const toSource = (mapping: UnwarpMapping, b: Rect): Rect => rectOf(mapping.boxTo
  * upside-down photo), or a landscape page Indra does not read better flattened. `first` is Indra's
  * reading of `input`.
  */
-export async function flattenIfBent(flattener: Pick<PaddleStages, "unwarp">, indra: IndraOcrService, input: Canvas, first: IndraPage): Promise<Flattened | null> {
+export async function flattenIfBent(flattener: Pick<PaddleStages, "unwarp" | "unwarpFlat">, indra: IndraOcrService, input: Canvas, first: IndraPage): Promise<Flattened | null> {
   const { width, height } = input;
   const read = async (canvas: Canvas, toGiven: (b: Rect) => Rect): Promise<Flattened> => ({ canvas, page: await indra.convert(canvas as never), toGiven });
 
   if (first.rotation === 90 || first.rotation === 270) {
     const quarter = first.rotation;
     const r = await flattener.unwarp(uprightQuarter(input, quarter));
-    if (r.status !== "unwarped" || r.distortion <= FLAT_MAX_BEND) return null;
+    if (r.status !== "unwarped") return null;
     return read(r.canvas as unknown as Canvas, (b) => boxOnInput(toSource(r.mapping, b), quarter, width, height));
   }
   if (first.rotation !== 0) return null;
   if (width <= height) {
     const r = await flattener.unwarp(input);
-    if (r.status !== "unwarped") return null;
-    const flat = r.canvas as unknown as Canvas;
-    const contrast = backgroundContrast(input, pageQuad(r.mapping, flat));
-    if (!takesFlattening({ bend: r.distortion, coverage: pageCoverage(r.mapping, flat, input), contrast })) return null;
-    return read(flat, (b) => toSource(r.mapping, b));
+    if (r.status === "unwarped") return read(r.canvas as unknown as Canvas, (b) => toSource(r.mapping, b));
+    // A flat page: a photo of it is still turned, seen at an angle and framed by the desk.
+    // The border check is cheap; ArbDR without its limit runs only when the border is darker than the paper.
+    if (r.reason !== "flat" || borderContrast(input) <= PHOTO_MIN_CONTRAST) return null;
+    const all = await flattener.unwarpFlat(input);
+    if (all.status !== "unwarped") return null;
+    const flat = all.canvas as unknown as Canvas;
+    const contrast = backgroundContrast(input, pageQuad(all.mapping, flat));
+    if (!isFramedPhoto({ coverage: pageCoverage(all.mapping, flat, input), contrast })) return null;
+    return read(flat, (b) => toSource(all.mapping, b));
   }
   // Landscape: a quarter clockwise to portrait for ArbDR, then the flattened page a quarter back.
   const r = await flattener.unwarp(uprightQuarter(input, 90));
-  if (r.status !== "unwarped" || r.distortion <= FLAT_MAX_BEND) return null;
+  if (r.status !== "unwarped") return null;
   const flat = r.canvas as unknown as Canvas;
   const back = uprightQuarter(flat, 270);
   const flattened = await read(back, (b) => boxOnInput(toSource(r.mapping, boxOnInput(b, 270, flat.width, flat.height)), 90, width, height));

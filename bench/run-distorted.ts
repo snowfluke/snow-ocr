@@ -44,7 +44,7 @@ else {
     session,
   });
   await paddle.initialize();
-  engines = { mode: "document", indra, paddle, assisted: installIndraAssist(paddle, indra), stages: stagesOf(paddle) };
+  engines = { mode: "document", indra, paddle, assisted: installIndraAssist(paddle, indra), stages: stagesOf(paddle, session, null, FLATTENING) };
 }
 
 const { items } = await loadBench();

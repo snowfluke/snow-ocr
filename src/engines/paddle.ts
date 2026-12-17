@@ -73,18 +73,51 @@ export async function openPaddle(session: EngineSession, gpu: GpuProvider, flatt
  */
 export type PaddleStages = {
   unwarp(page: Canvas): Promise<UnwarpResult>;
+  /** ArbDR without its flatness limit: flattens every page it is given, so the mapping is there to measure. */
+  unwarpFlat(page: Canvas): Promise<UnwarpResult>;
   orient(page: Canvas): Promise<PageOrientationResult>;
   recognizeBoxes(page: Canvas, boxes: readonly PaddleBox[]): Promise<RecognitionResult[]>;
   close(): Promise<void>;
 };
 
+/**
+ * ArbDR with flatLimitDegrees 0 in a service of its own, opened on the first
+ * call: ppu-paddle-ocr sets the limit per service, and only a page whose
+ * border looks like a photo's needs it (src/read/page-curl.ts). A worker that
+ * never meets such a page never loads it; one that does holds ArbDR twice.
+ * ponytail: a per-call limit in ppu-paddle-ocr's unwarp() would drop this
+ * service and its memory.
+ */
+function lazyFlatUnwarper(session: EngineSession, gpu: GpuProvider, flattening: Flattening): Pick<PaddleStages, "unwarpFlat" | "close"> {
+  let opened: Promise<PaddleOcrService> | null = null;
+  const open = () =>
+    (opened ??= (async () => {
+      const service = new PaddleOcrService({
+        text: { enabled: false },
+        unwarping: { enabled: true, ...flattening, flatLimitDegrees: 0 },
+        session,
+        ...(gpu ? { sessions: { unwarping: { executionProviders: [gpu] } } } : {}),
+      });
+      await service.initialize();
+      return service;
+    })());
+  return {
+    unwarpFlat: async (page) => (await open()).unwarp(page as never),
+    close: async () => {
+      if (opened) await (await opened).destroy();
+    },
+  };
+}
+
 /** The stages from a service that is already open, and closed by its owner: the document service. */
-export function stagesOf(paddle: PaddleOcrService): PaddleStages {
+export function stagesOf(paddle: PaddleOcrService, session: EngineSession, gpu: GpuProvider, flattening: Flattening): PaddleStages {
+  const flat = lazyFlatUnwarper(session, gpu, flattening);
   return {
     unwarp: (page) => paddle.unwarp(page as never),
+    unwarpFlat: flat.unwarpFlat,
     orient: (page) => paddle.orient(page as never),
     recognizeBoxes: (page, boxes) => paddle.recognizeBoxes(page as never, boxes),
-    close: async () => {},
+    close: flat.close,
   };
 }
 
@@ -109,11 +142,14 @@ export function lazyStages(session: EngineSession, gpu: GpuProvider, flattening:
       await service.initialize();
       return service;
     })());
+  const flat = lazyFlatUnwarper(session, gpu, flattening);
   return {
     unwarp: async (page) => (await open()).unwarp(page as never),
+    unwarpFlat: flat.unwarpFlat,
     orient: async (page) => (await open()).orient(page as never),
     recognizeBoxes: async (page, boxes) => (await open()).recognizeBoxes(page as never, boxes),
     close: async () => {
+      await flat.close();
       if (opened) await (await opened).destroy();
     },
   };

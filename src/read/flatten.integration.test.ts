@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { fileURLToPath } from "node:url";
 import { createCanvas, loadImage, type Canvas } from "@napi-rs/canvas";
 import { PaddleOcrService, type UnwarpResult } from "ppu-paddle-ocr";
-import { backgroundContrast, FLATTENING, pageCoverage, pageQuad, takesFlattening } from "./page-curl.ts";
+import { borderContrast, FLATTENING, PHOTO_MIN_CONTRAST } from "./page-curl.ts";
 
 const SAMPLE = fileURLToPath(new URL("../../assets/sample-page.png", import.meta.url));
 /** The sample page's bend from ArbDR v1.0.0's Python engine (deploy/infer_onnx.py stages 1 and 2, ONNX Runtime 1.32 CPU). */
@@ -30,10 +30,7 @@ describe("ArbDR on the sample page", () => {
     expect(result.distortion).toBeCloseTo(PYTHON_BEND, 2);
   });
   test("leaves the flat page alone", () => {
-    if (result.status !== "unwarped") throw new Error(`ArbDR skipped the page: ${result.reason}`);
-    const page = result.canvas as never as Canvas;
-    const coverage = pageCoverage(result.mapping, page, canvas);
-    const contrast = backgroundContrast(canvas, pageQuad(result.mapping, page));
-    expect(takesFlattening({ bend: result.distortion, coverage, contrast })).toBe(false);
+    expect(result.status).toBe("skipped");
+    expect(borderContrast(canvas)).toBeLessThanOrEqual(PHOTO_MIN_CONTRAST);
   });
 });

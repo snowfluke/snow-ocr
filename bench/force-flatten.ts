@@ -10,6 +10,7 @@ import { createCanvas, loadImage, type Canvas } from "@napi-rs/canvas";
 import type { UnwarpResult } from "ppu-paddle-ocr";
 import { openPaddle } from "../src/engines/paddle.ts";
 import { uprightQuarter } from "../src/engines/indra.ts";
+import { pageCoverage } from "../src/read/page-curl.ts";
 import { loadBench, pageImage } from "./load-cache.ts";
 
 const EXTENSION = /\.[^.]+$/;
@@ -21,15 +22,10 @@ const paddle = await openPaddle({ executionProviders: ["cpu"], intraOpNumThreads
 
 type Geometry = { id: string; status: string; landscape: boolean; bend: number | null; coverage: number | null; angle: number | null };
 
-/** Share of the photo inside the quadrilateral, and the turn of its first edge in degrees. */
-function placement(corners: { x: number; y: number }[], width: number, height: number): { coverage: number; angle: number } {
-  let twice = 0;
-  for (let i = 0; i < corners.length; i++) {
-    const a = corners[i], b = corners[(i + 1) % corners.length];
-    twice += a.x * b.y - b.x * a.y;
-  }
-  const [p, q] = corners;
-  return { coverage: Math.abs(twice) / 2 / (width * height), angle: (Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI };
+/** The turn of the flattened page's top edge in the photo, in degrees. */
+function topEdgeAngle(mapping: { pointToSource(x: number, y: number): { x: number; y: number } }, width: number): number {
+  const p = mapping.pointToSource(0, 0), q = mapping.pointToSource(width - 1, 0);
+  return (Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI;
 }
 
 const { items } = await loadBench();
@@ -45,9 +41,7 @@ for (const it of items) {
   let flat = r.canvas as unknown as Canvas;
   let place: { coverage: number; angle: number } | null = null;
   if (r.status === "unwarped") {
-    const { width: w, height: h } = flat;
-    const corners = [[0, 0], [w - 1, 0], [w - 1, h - 1], [0, h - 1]].map(([x, y]) => r.mapping.pointToSource(x, y));
-    place = placement(corners, given.width, given.height);
+    place = { coverage: pageCoverage(r.mapping, flat, given), angle: topEdgeAngle(r.mapping, flat.width) };
     if (landscape) flat = uprightQuarter(flat, 270);
   }
   const src = path.basename(it.input.src).replace(EXTENSION, ".png");

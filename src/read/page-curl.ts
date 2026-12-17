@@ -2,10 +2,15 @@
 // fast mode, through ppu-paddle-ocr's unwarping (#183). Document reads and
 // text-line reads both go through flattenIfBent.
 //
-// ArbDR's own measure decides: after its first stage has normalized the
-// page's scale and rotation, its second stage predicts the page's bend as a
-// control grid, and a flat page's grid is a straight lattice. A page is
-// flattened when the bend is above FLATTENING.flatLimitDegrees. A page Indra
+// ArbDR's own measures decide: its first stage finds the page in the photo and
+// normalizes its scale and rotation, its second stage predicts the page's bend
+// as a control grid, and a flat page's grid is a straight lattice. A portrait
+// page is flattened when the bend is above FLAT_MAX_BEND, or when the page
+// covers less than PHOTO_MAX_COVERAGE of the image: a photo of a flat page
+// with the desk around it, often turned and seen at an angle, which Indra
+// cannot measure a tilt on (bench/RESULTS.md, "skewed photos read almost
+// blank"; on the design half of Real5-OmniDocBench +17.45 page-points on 693
+// photos, -0.08 on 260 digital pages). A page Indra
 // found turned a quarter is measured upright: on the 126 portrait DocUNet
 // photos turned a quarter, as phone photos taken sideways, that read 0.8358
 // against 0.4542. Flattening such pages as given, sideways, had lost 10.8
@@ -33,10 +38,39 @@ import type { Flattening, PaddleStages } from "../engines/paddle.ts";
 import type { Rect } from "../fusion/geometry.ts";
 
 /**
- * The flatten rule as ppu-paddle-ocr's unwarping options. `skipLandscape`
- * stays on: a landscape page reaches ArbDR only turned to portrait.
+ * ppu-paddle-ocr's unwarping options. ArbDR flattens every page it is given
+ * (flatLimitDegrees 0), so the mapping is there to measure the page's
+ * coverage; takesFlattening then decides. `skipLandscape` stays on: a
+ * landscape page reaches ArbDR only turned to portrait.
  */
-export const FLATTENING: Flattening = { method: "arbdr", flatLimitDegrees: 2, skipLandscape: true };
+export const FLATTENING: Flattening = { method: "arbdr", flatLimitDegrees: 0, skipLandscape: true };
+
+/** ArbDR bend, in degrees, above which a page counts as bent: flat pages measure a median 0.7, DocUNet photos 3.9. */
+export const FLAT_MAX_BEND = 2;
+/**
+ * Share of the image the page covers below which the image shows background
+ * around the page. The value of the 2026-12-08 gate (FLATTEN_MAX_COVERAGE,
+ * commit c069179); digital pages measure a median 1.00, Real5 photos 0.60-0.75.
+ */
+export const PHOTO_MAX_COVERAGE = 0.9;
+
+type Size = { width: number; height: number };
+
+/** Share of the photo inside the flattened page's corners, mapped back to the photo. */
+export function pageCoverage(mapping: Pick<UnwarpMapping, "pointToSource">, page: Size, photo: Size): number {
+  const corners = [[0, 0], [page.width - 1, 0], [page.width - 1, page.height - 1], [0, page.height - 1]].map(([x, y]) => mapping.pointToSource(x, y));
+  let twice = 0;
+  for (let i = 0; i < corners.length; i++) {
+    const a = corners[i], b = corners[(i + 1) % corners.length];
+    twice += a.x * b.y - b.x * a.y;
+  }
+  return Math.abs(twice) / 2 / (photo.width * photo.height);
+}
+
+/** True when a portrait page ArbDR measured is to be read flattened: bent, or a photo with background around the page. */
+export function takesFlattening(m: { bend: number; coverage: number }): boolean {
+  return m.bend > FLAT_MAX_BEND || m.coverage < PHOTO_MAX_COVERAGE;
+}
 
 /**
  * A flattened landscape page is kept when Indra's unsure share (1 - mean line
@@ -64,9 +98,10 @@ const rectOf = (b: { x: number; y: number; width: number; height: number }): Rec
 const toSource = (mapping: UnwarpMapping, b: Rect): Rect => rectOf(mapping.boxToSource({ x: b.x0, y: b.y0, width: b.x1 - b.x0, height: b.y1 - b.y0 }));
 
 /**
- * `input` flattened and read by Indra when ArbDR measures it bent; null when
- * the page is flat, upside down (no test set has an upside-down photo), or a
- * landscape page Indra does not read better flattened. `first` is Indra's
+ * `input` flattened and read by Indra when ArbDR measures it bent, or, for a
+ * portrait page, as a photo with background around the page; null when the
+ * page is flat and fills the image, upside down (no test set has an
+ * upside-down photo), or a landscape page Indra does not read better flattened. `first` is Indra's
  * reading of `input`.
  */
 export async function flattenIfBent(flattener: Pick<PaddleStages, "unwarp">, indra: IndraOcrService, input: Canvas, first: IndraPage): Promise<Flattened | null> {
@@ -76,18 +111,20 @@ export async function flattenIfBent(flattener: Pick<PaddleStages, "unwarp">, ind
   if (first.rotation === 90 || first.rotation === 270) {
     const quarter = first.rotation;
     const r = await flattener.unwarp(uprightQuarter(input, quarter));
-    if (r.status !== "unwarped") return null;
+    if (r.status !== "unwarped" || r.distortion <= FLAT_MAX_BEND) return null;
     return read(r.canvas as unknown as Canvas, (b) => boxOnInput(toSource(r.mapping, b), quarter, width, height));
   }
   if (first.rotation !== 0) return null;
   if (width <= height) {
     const r = await flattener.unwarp(input);
     if (r.status !== "unwarped") return null;
-    return read(r.canvas as unknown as Canvas, (b) => toSource(r.mapping, b));
+    const flat = r.canvas as unknown as Canvas;
+    if (!takesFlattening({ bend: r.distortion, coverage: pageCoverage(r.mapping, flat, input) })) return null;
+    return read(flat, (b) => toSource(r.mapping, b));
   }
   // Landscape: a quarter clockwise to portrait for ArbDR, then the flattened page a quarter back.
   const r = await flattener.unwarp(uprightQuarter(input, 90));
-  if (r.status !== "unwarped") return null;
+  if (r.status !== "unwarped" || r.distortion <= FLAT_MAX_BEND) return null;
   const flat = r.canvas as unknown as Canvas;
   const back = uprightQuarter(flat, 270);
   const flattened = await read(back, (b) => boxOnInput(toSource(r.mapping, boxOnInput(b, 270, flat.width, flat.height)), 90, width, height));

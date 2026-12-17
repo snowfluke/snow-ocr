@@ -3042,3 +3042,16 @@ OCRia and Indra on every design page (OmniDocBench originals and held-out, DocPa
 | ParseBench A | 71 | +1.64 | 156 | -0.35 |
 
 No band of Indra's unsure share (0 to 1 in nine bands) or of OCRia's mean line confidence (eight bands) has a net gain on fused pages; OCRia's surest pages (mean confidence 0.99 or more, 37) lose 2.28 with no page better by 0.02. A page-level choice by these signals cannot pick OCRia's pages, and an image test does not find the scans: ParseBench "scans" are mostly PDF pages with a scanned image inside (median 79% pure-white pixels, DocParsingBench 85%; `bench/measure-paper.ts`). Not adopted; OCRia's lead on scans stays unexplained at the line level.
+
+### Border check before ArbDR without its limit (r18)
+
+ArbDR keeps 1.2.0's 2-degree limit (bent pages flatten as before). A flat portrait page goes to a second ArbDR service without the limit only when `borderContrast` (paper luma minus the median of the image's outer 5% strip, no model) is above 10; then `isFramedPhoto` (coverage under 0.9, background more than 10 darker than the paper) decides. On the design half the border check passes every photo the full rule flattens (509 of 509) and 29 of 686 digital pages (`bench/measure-border.ts`).
+
+| Set | Flattened | Page-points | r17 |
+|---|---|---|---|
+| Development photos (600) | 443 | +19.47 | +19.47 |
+| OmniDocBench originals, held-out, development | 5 | -0.17 | -0.32 |
+| DocParsingBench A / B | 3 / 1 | -0.02 / -0.03 | -0.02 / -0.03 |
+| ParseBench A / B | 8 / 1 | -0.21 / -0.01 | -0.21 / -0.12 |
+
+Pages the rule does not flatten read as 1.2.0 (20 of 1,948 changed, +0.08 in all: machine differences). Speed on the 175 held-out pages (NakaNino, 3 workers): 33.74 pages/min against 1.2.0's 33.58. At the site's page counts the digital cost is about -0.5 page-points (OmniDocBench -0.17 x 747/504 = -0.25, DocParsingBench -0.05, ParseBench about -0.20). The development photos have now been read three times (r16, r17, r18) with the same photo outcome.

@@ -3,6 +3,7 @@ dist/
 # Benchmark inputs and outputs: downloaded or regenerated, not source.
 bench/data/
 bench/cache/
+bench/cache-nn/
 bench/out/
 *.log
 .DS_Store

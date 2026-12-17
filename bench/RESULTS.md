@@ -2978,3 +2978,20 @@ Every design page forced through ArbDR, then read as usual (NakaNino, 3 workers;
 | Digital held-out | 12 / 175 | -0.05 | -3.50 |
 
 Landscape pages are left to the existing landscape rule: forced, they gain 3.9 on photos and lose 4.2 on digital pages. Next: the rule in `src/read/page-curl.ts`, then the development-half photos and every digital set (development, DocParsingBench, ParseBench) as the check.
+
+### The rule on the development half and every digital set (r16, not adopted)
+
+`src/read/page-curl.ts`: ArbDR runs with flatLimitDegrees 0; a portrait page is flattened when the bend is above 2 or the page covers less than 0.9 of the image (`takesFlattening`). NakaNino, 3 workers, against 1.2.0 (`out/render/r16-cmp.ts`). Pages the rule did not flatten read as before (16 of 1,348 changed, +0.08 in all: machine differences).
+
+| Set | Pages | Flattened | Page-points | > 0.05 better / worse | ms a flattened page |
+|---|---|---|---|---|---|
+| Skew photos, development | 200 | 149 | +14.34 | 35 / 0 | 2,602 |
+| Warping photos, development | 200 | 168 | +0.83 | 8 / 0 | 2,360 |
+| Illumination photos, development | 200 | 126 | +4.30 | 19 / 2 | 2,555 |
+| OmniDocBench originals | 85 | 1 | -0.03 | 0 / 0 | |
+| OmniDocBench held-out | 175 | 13 | -0.05 | 0 / 1 | |
+| OmniDocBench development | 244 | 12 | -0.36 | 0 / 2 | |
+| DocParsingBench | 379 | 55 | -1.51 | 2 / 6 | 1,793 |
+| ParseBench (PNG renders) | 461 | 70 | -1.21 | 2 / 8 | 1,961 |
+
+The photo gain holds on pages not used to design the rule (+19.47 on 600 development photos against +17.45 on 693 design photos), and the Skew pages read almost blank mostly recover. The digital cost does not hold: PDF renders with white margins cover less than 0.9 (the sample page measures 0.87). Flattened digital pages by kind: DocParsingBench financial reports 25 (-0.37), ParseBench simple text 25 (-0.01) and scans 23 (-0.21). At the site's page counts the rule costs about -3.3 page-points (OmniDocBench -0.44 x 747/504 = -0.65, DocParsingBench -1.51 x 390/379 = -1.55, ParseBench about -1.1), more than the 1.8 gap to Unlimited-OCR-2. Not adopted. A gate must tell a photo's background from a white page margin; the development photos have now been seen once, so the next rule is tested on them again and that is to be reported.

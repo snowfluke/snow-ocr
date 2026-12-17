@@ -3027,3 +3027,18 @@ OpenOCRv2 (arXiv 2612.19433, Apache-2.0 weights, PyTorch, CPU) on the six blank 
 The development photos have been read with both rules (r16, r17); the photo outcome is the same page for page. Four digital pages carry most of the remaining loss (two OmniDocBench development pages, ParseBench `anthropicFirstPage` and the scan `glitch`, together about -0.6). At the site's page counts about -0.8 page-points (OmniDocBench -0.32 x 747/504 = -0.47, DocParsingBench -0.05, ParseBench about -0.30).
 
 Speed, NakaNino, 3 workers, the 175 held-out pages back to back: 1.2.0 33.58 pages/min (median 3,584 ms), the rule 30.60 (4,032 ms), 8.9% fewer pages a minute with 2 pages flattened. flatLimitDegrees 0 makes ArbDR redraw every portrait page to give the mapping; ppu-paddle-ocr has no measure-only call.
+
+## 2026-12-17, OCRia-nano 1.5 for ParseBench scans (not adopted)
+
+On the site (2026-12-16), OCRia 1.5 reads ParseBench scans at 0.9047 against snow-ocr 1.2.0's 0.8829 (+2.23 page-points on 102 pages) and all ParseBench at +2.11. Locally (`run-engine.ts ocria`, PNG renders), OCRia alone against 1.2.0 on the 112 scans: half A (design, 53) +0.81, half B (59) +0.59; the best of the two per page +1.18 / +1.60. On half A the gain is on pages snow-ocr fuses (16 pages +0.65, 6 flattened +0.18); on pages Indra reads alone OCRia is -0.11.
+
+OCRia and Indra on every design page (OmniDocBench originals and held-out, DocParsingBench A, ParseBench A; NakaNino caches in `bench/cache-nn`, `out/render/ocria-design.ts`), OCRia's page in place of snow-ocr's, by snow-ocr's route:
+
+| Set | Fused pages | OCRia - snow-ocr | Indra-alone pages | OCRia - snow-ocr |
+|---|---|---|---|---|
+| OmniDocBench originals | 65 | -8.18 | 20 | -0.04 |
+| OmniDocBench held-out | 131 | -21.19 | 44 | +0.02 |
+| DocParsingBench A | 167 | -12.77 | 28 | -0.28 |
+| ParseBench A | 71 | +1.64 | 156 | -0.35 |
+
+No band of Indra's unsure share (0 to 1 in nine bands) or of OCRia's mean line confidence (eight bands) has a net gain on fused pages; OCRia's surest pages (mean confidence 0.99 or more, 37) lose 2.28 with no page better by 0.02. A page-level choice by these signals cannot pick OCRia's pages, and an image test does not find the scans: ParseBench "scans" are mostly PDF pages with a scanned image inside (median 79% pure-white pixels, DocParsingBench 85%; `bench/measure-paper.ts`). Not adopted; OCRia's lead on scans stays unexplained at the line level.

@@ -6,9 +6,10 @@
 // normalizes its scale and rotation, its second stage predicts the page's bend
 // as a control grid, and a flat page's grid is a straight lattice. A portrait
 // page is flattened when the bend is above FLAT_MAX_BEND, or when the page
-// covers less than PHOTO_MAX_COVERAGE of the image: a photo of a flat page
-// with the desk around it, often turned and seen at an angle, which Indra
-// cannot measure a tilt on (bench/RESULTS.md, "skewed photos read almost
+// covers less than PHOTO_MAX_COVERAGE of the image and what lies around it is
+// darker than its paper (PHOTO_MIN_CONTRAST): a photo of a flat page with the
+// desk around it, often turned and seen at an angle, which Indra cannot
+// measure a tilt on (bench/RESULTS.md, "skewed photos read almost
 // blank"; on the design half of Real5-OmniDocBench +17.45 page-points on 693
 // photos, -0.08 on 260 digital pages). A page Indra
 // found turned a quarter is measured upright: on the 126 portrait DocUNet
@@ -30,7 +31,7 @@
 // flattened page too, and it is kept only when Indra's unsure share falls to
 // LANDSCAPE_UNSURE_LEFT of the page as given or less (bench/RESULTS.md,
 // "landscape photos").
-import type { Canvas } from "@napi-rs/canvas";
+import { createCanvas, type Canvas } from "@napi-rs/canvas";
 import type { IndraOcrService, Page as IndraPage } from "ppu-indra-ocr";
 import type { UnwarpMapping } from "ppu-paddle-ocr";
 import { boxOnInput, uprightQuarter } from "../engines/indra.ts";
@@ -58,7 +59,7 @@ type Size = { width: number; height: number };
 
 /** Share of the photo inside the flattened page's corners, mapped back to the photo. */
 export function pageCoverage(mapping: Pick<UnwarpMapping, "pointToSource">, page: Size, photo: Size): number {
-  const corners = [[0, 0], [page.width - 1, 0], [page.width - 1, page.height - 1], [0, page.height - 1]].map(([x, y]) => mapping.pointToSource(x, y));
+  const corners = pageQuad(mapping, page);
   let twice = 0;
   for (let i = 0; i < corners.length; i++) {
     const a = corners[i], b = corners[(i + 1) % corners.length];
@@ -67,9 +68,67 @@ export function pageCoverage(mapping: Pick<UnwarpMapping, "pointToSource">, page
   return Math.abs(twice) / 2 / (photo.width * photo.height);
 }
 
-/** True when a portrait page ArbDR measured is to be read flattened: bent, or a photo with background around the page. */
-export function takesFlattening(m: { bend: number; coverage: number }): boolean {
-  return m.bend > FLAT_MAX_BEND || m.coverage < PHOTO_MAX_COVERAGE;
+/**
+ * Brightness, in 0-255 luma, by which the page's paper is above what lies
+ * outside the page, below which the outside counts as the page's own margin.
+ * A PDF render's margin is its paper (0 on nearly every digital page of the
+ * design half); a desk or wall around a photographed page measured a median
+ * 60 to 94. Any value from 5 to 20 kept 503 to 510 of 512 design photos and 8
+ * to 11 of 73 digital pages (bench/RESULTS.md, "background around the page").
+ */
+export const PHOTO_MIN_CONTRAST = 10;
+/** Rows of the small copy the background is measured on. */
+const CONTRAST_ROWS = 256;
+
+type Point = { x: number; y: number };
+
+function insideQuad(p: Point, q: readonly Point[]): boolean {
+  let inside = false;
+  for (let i = 0, j = q.length - 1; i < q.length; j = i++) {
+    if (q[i].y > p.y !== q[j].y > p.y && p.x < ((q[j].x - q[i].x) * (p.y - q[i].y)) / (q[j].y - q[i].y) + q[i].x) inside = !inside;
+  }
+  return inside;
+}
+
+const quantile = (v: number[], p: number) => v.sort((a, b) => a - b)[Math.min(v.length - 1, Math.floor(p * (v.length - 1)))];
+
+/**
+ * The page's paper brightness (90th percentile luma inside `quad`) minus the
+ * median luma outside it, on a copy CONTRAST_ROWS tall; null when nothing of
+ * the image lies outside the page.
+ */
+export function backgroundContrast(image: Canvas, quad: readonly Point[]): number | null {
+  const scale = CONTRAST_ROWS / image.height;
+  const w = Math.max(1, Math.round(image.width * scale));
+  const small = createCanvas(w, CONTRAST_ROWS);
+  small.getContext("2d").drawImage(image, 0, 0, w, CONTRAST_ROWS);
+  const px = small.getContext("2d").getImageData(0, 0, w, CONTRAST_ROWS).data;
+  const q = quad.map((p) => ({ x: p.x * scale, y: p.y * scale }));
+  const outside: number[] = [], inside: number[] = [];
+  for (let y = 0; y < CONTRAST_ROWS; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      const luma = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+      (insideQuad({ x: x + 0.5, y: y + 0.5 }, q) ? inside : outside).push(luma);
+    }
+  }
+  if (!outside.length || !inside.length) return null;
+  return quantile(inside, 0.9) - quantile(outside, 0.5);
+}
+
+/** The flattened page's corners on the image ArbDR was given. */
+export function pageQuad(mapping: Pick<UnwarpMapping, "pointToSource">, page: Size): Point[] {
+  return [[0, 0], [page.width - 1, 0], [page.width - 1, page.height - 1], [0, page.height - 1]].map(([x, y]) => mapping.pointToSource(x, y));
+}
+
+/**
+ * True when a portrait page ArbDR measured is to be read flattened: bent, or a
+ * photo of a page with a darker background around it. Coverage alone took PDF
+ * renders with white margins too, and cost about 3.3 Benchmars page-points.
+ */
+export function takesFlattening(m: { bend: number; coverage: number; contrast: number | null }): boolean {
+  if (m.bend > FLAT_MAX_BEND) return true;
+  return m.coverage < PHOTO_MAX_COVERAGE && m.contrast !== null && m.contrast > PHOTO_MIN_CONTRAST;
 }
 
 /**
@@ -119,7 +178,8 @@ export async function flattenIfBent(flattener: Pick<PaddleStages, "unwarp">, ind
     const r = await flattener.unwarp(input);
     if (r.status !== "unwarped") return null;
     const flat = r.canvas as unknown as Canvas;
-    if (!takesFlattening({ bend: r.distortion, coverage: pageCoverage(r.mapping, flat, input) })) return null;
+    const contrast = backgroundContrast(input, pageQuad(r.mapping, flat));
+    if (!takesFlattening({ bend: r.distortion, coverage: pageCoverage(r.mapping, flat, input), contrast })) return null;
     return read(flat, (b) => toSource(r.mapping, b));
   }
   // Landscape: a quarter clockwise to portrait for ArbDR, then the flattened page a quarter back.

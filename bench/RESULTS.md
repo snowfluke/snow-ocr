@@ -2995,3 +2995,18 @@ Landscape pages are left to the existing landscape rule: forced, they gain 3.9 o
 | ParseBench (PNG renders) | 461 | 70 | -1.21 | 2 / 8 | 1,961 |
 
 The photo gain holds on pages not used to design the rule (+19.47 on 600 development photos against +17.45 on 693 design photos), and the Skew pages read almost blank mostly recover. The digital cost does not hold: PDF renders with white margins cover less than 0.9 (the sample page measures 0.87). Flattened digital pages by kind: DocParsingBench financial reports 25 (-0.37), ParseBench simple text 25 (-0.01) and scans 23 (-0.21). At the site's page counts the rule costs about -3.3 page-points (OmniDocBench -0.44 x 747/504 = -0.65, DocParsingBench -1.51 x 390/379 = -1.55, ParseBench about -1.1), more than the 1.8 gap to Unlimited-OCR-2. Not adopted. A gate must tell a photo's background from a white page margin; the development photos have now been seen once, so the next rule is tested on them again and that is to be reported.
+
+### Background around the page (design half)
+
+`bench/measure-frame.ts` measures, on ArbDR's page outline, the paper's brightness (90th percentile luma inside) and what lies outside it (median luma, spread, saturation). Design pages only: the design photos, the OmniDocBench originals and held-out pages, and halves A of DocParsingBench and ParseBench (split by sha1 of `split-20261217:` + id; halves B are the test). Portrait pages under 0.9 coverage, paper minus outside luma, 5th / 50th / 95th percentile:
+
+| Pages | n | 5% | median | 95% |
+|---|---|---|---|---|
+| Skew photos | 176 | 29.6 | 65.7 | 83.8 |
+| Warping photos | 189 | 35.0 | 60.7 | 170.6 |
+| Illumination photos | 147 | 23.6 | 93.9 | 208.6 |
+| Digital (OmniDocBench, DPB A, PB A) | 73 | 0 | 0 | 65.9 |
+
+A PDF render's margin is its own paper (0 on 62 of 73 digital pages). The 11 digital pages above 10 have coloured or dark borders (ParseBench `skew3`, a skewed scan, measures 255). At a limit of 5, 10 or 20 the rule keeps 510, 509 or 503 of 512 photos and takes 11, 11 or 8 of 73 digital pages; 10 is used (`PHOTO_MIN_CONTRAST`). On the design half (forced-flat outputs): photos +17.20 page-points (Skew +11.73, Warping +1.07, Illumination +4.40), digital pages flattened 2 of 260 (0.00).
+
+OpenOCRv2 (arXiv 2612.19433, Apache-2.0 weights, PyTorch, CPU) on the six blank Skew design pages as photographed: mean F1 0.554 (0.32 to 0.85), against 0.048 for 1.2.0 and 0.939 for 1.2.0 on the ArbDR-flattened photo; 4 to 42 s a page. It finds the tilted lines Indra misses, but reads them worse than flattening does.

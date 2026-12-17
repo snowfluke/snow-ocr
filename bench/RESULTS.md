@@ -3055,3 +3055,17 @@ ArbDR keeps 1.2.0's 2-degree limit (bent pages flatten as before). A flat portra
 | ParseBench A / B | 8 / 1 | -0.21 / -0.01 | -0.21 / -0.12 |
 
 Pages the rule does not flatten read as 1.2.0 (20 of 1,948 changed, +0.08 in all: machine differences). Speed on the 175 held-out pages (NakaNino, 3 workers): 33.74 pages/min against 1.2.0's 33.58. At the site's page counts the digital cost is about -0.5 page-points (OmniDocBench -0.17 x 747/504 = -0.25, DocParsingBench -0.05, ParseBench about -0.20). The development photos have now been read three times (r16, r17, r18) with the same photo outcome.
+
+## 2026-12-17, Surya 2.5 on ParseBench scans (GPU, design half)
+
+Surya 2.5 (Datalab, about 690M parameters, Qwen3.5 architecture, weights under a modified OpenRAIL-M licence): the `surya-ocr` 0.24.1 client with llama.cpp b9037 `llama-server` (Windows CUDA 13.1 build, GGUF `surya-2.5.gguf` + `surya-2.5-mmproj.gguf`, all 25 layers on NakaNino's RTX 3050 Laptop, 4 GB). On Windows the client cannot start the server itself (it calls `os.WNOHANG`), so the run script starts it with Surya's own arguments plus `--alias datalab-to/surya-ocr-2.5` and attaches with `SURYA_INFERENCE_URL`. On the CPU (WSL, llama.cpp CPU build) one page took about 3 minutes and slow pages were sent again; on the GPU 53 pages took 1,335 s (about 25 s a page; 2.9 s to read the image, 18.7 ms a token written).
+
+The 53 design-half scans (`pb-ocr`, half A), full-page mode, block HTML joined in Surya's reading order:
+
+| Reader | F1 |
+|---|---|
+| snow-ocr 1.2.0 | 0.8853 |
+| OCRia 1.5 | 0.9005 |
+| Surya 2.5 | 0.9036 |
+
+Surya - snow-ocr +0.97 page-points; better by more than 0.02 on 24 pages, worse on 8 (worst `mariage` 0.70 -> 0.30, `bold` 0.96 -> 0.70; best `routier` 0.60 -> 0.87); the better of the two per page +1.96. Not yet measured: Surya on other page types, a rule that picks its pages or blocks, and half B.

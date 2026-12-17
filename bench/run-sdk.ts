@@ -58,7 +58,7 @@ const rows = await Promise.all(
     const page = pages[0];
     await writeFile(path.join(outDir, `${cacheKey(it.id)}.md`), page.markdown);
     // BLOCKS=1 keeps each page's blocks, for bench/attribute-odb.ts.
-    if (process.env.BLOCKS) await writeFile(path.join(outDir, `${cacheKey(it.id)}.blocks.json`), JSON.stringify({ id: it.id, source: page.source, width: page.width, height: page.height, blocks: page.blocks }));
+    if (process.env.BLOCKS) await writeFile(path.join(outDir, `${cacheKey(it.id)}.blocks.json`), JSON.stringify({ id: it.id, source: page.source, rotation: page.rotation, width: page.width, height: page.height, timings: page.timings, blocks: page.blocks }));
     process.stderr.write(".");
     return { it, page, score: scorePage(page.markdown, it.reference, it.reference_extra) };
   }),

@@ -2952,3 +2952,29 @@ snow-ocr 1.2.0 as shipped, document mode, NakaNino CPU, 5 workers x 2 threads; r
 Pages read almost blank (photo F1 < 0.2, digital > 0.8; `out/render/real5-lost.ts`): Warping 1 page (1.00 of 15.63 page-points lost), Illumination 2 (1.73 of 26.27), Skew 14 (12.83 of 34.22, 38%). Two of the Skew pages, looked at: a Putnam solutions page and a reference list, each turned about 15 to 20 degrees and seen at an angle, with the page on about two thirds of the frame; snow-ocr printed 32 and 3 bytes. Slowest page 77 s (Skew), under the 300 s limit.
 
 No rule was changed for this run. Rules for photos are to be designed on the orig + heldout half and adopted only if they also hold on the dev half.
+
+## 2026-12-17, skewed photos read almost blank, and flattening by coverage
+
+Diagnosis on the six Skew design pages read almost blank (photo F1 under 0.2): five are portrait pages turned 15 to 20 degrees and seen at an angle. Indra's detector found no usable lines, so it measured no tilt (no `untilt`), and ArbDR measured them flat (bend 0.89 to 1.61 degrees, under the 2 degree limit), so nothing straightened them. ArbDR forced on them (`bench/force-flatten.ts`, flatLimitDegrees 0) crops the page, removes the turn and the angle, and the five read 0.86 to 1.00. The sixth is landscape and stays at 0. One development-half Skew photo (a reference list) and one development output (`jiaocai..._854`) were opened before this rule was frozen; no other development photo, output or block was opened.
+
+Every design page forced through ArbDR, then read as usual (NakaNino, 3 workers; as-read F1 from the 1.2.0 runs `real5-*` and `r15-*`; `out/render/ceiling-cmp.ts`):
+
+| Design pages | As read | Forced flat | Page-points | > 0.05 better / worse |
+|---|---|---|---|---|
+| Skew photos (231) | 0.8844 | 0.9442 | +13.82 | 39 / 2 |
+| Warping photos (231) | 0.9212 | 0.9348 | +3.15 | 20 / 0 |
+| Illumination photos (231) | 0.8956 | 0.9326 | +8.56 | 56 / 9 |
+| Digital originals (85) | 0.9622 | 0.9422 | -1.70 | 1 / 9 |
+| Digital held-out (175) | 0.9564 | 0.9364 | -3.50 | 1 / 16 |
+
+`coverage` is the share of the photo inside the page that ArbDR found (its flattened corners mapped back). Medians: digital 1.00 to 1.01, photos 0.60 to 0.75; a quarter of digital pages under 0.96, mostly slides. Flattening every page under coverage 0.9 recovers 21.4 photo page-points but loses 4.3 on 45 digital pages, 4.17 of it on 31 slides (landscape). Portrait pages only, coverage under 0.9. The value is the earlier gate's `FLATTEN_MAX_COVERAGE` (c069179, 2026-12-08: the share of the image the page covers, there combined with bend > 2); here the share is computed from the flattened corners. The design half was also computed at 0.8 and 0.95 (Skew +10.58 / +12.10, Warping +0.91 / +1.08, Illumination +2.74 / +6.49, digital +0.03 / -0.15), so the photo gain moves with the threshold, Illumination most; 0.9 is kept and the development half is the test:
+
+| Design pages | Flattened | Page-points | Forced on all |
+|---|---|---|---|
+| Skew | 175 / 231 | +11.73 | +13.82 |
+| Warping | 188 / 231 | +1.07 | +3.15 |
+| Illumination | 146 / 231 | +4.65 | +8.56 |
+| Digital originals | 1 / 85 | -0.03 | -1.70 |
+| Digital held-out | 12 / 175 | -0.05 | -3.50 |
+
+Landscape pages are left to the existing landscape rule: forced, they gain 3.9 on photos and lose 4.2 on digital pages. Next: the rule in `src/read/page-curl.ts`, then the development-half photos and every digital set (development, DocParsingBench, ParseBench) as the check.

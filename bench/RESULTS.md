@@ -3082,3 +3082,16 @@ ppu-paddle-ocr 6.12.0's `LAYOUT_V4_MODEL_URL` (PP-DocLayoutV4, about 137 MB, qua
 | ParseBench A (227) | 0.9016 | 0.9014 | -0.06 | 5 / 4 |
 
 At the site's page counts about -1.0 (OmniDocBench -1.10 x 747/260 = -3.2, DocParsingBench +1.11 x 390/195 = +2.2, ParseBench -0.1). V4 gains on DocParsingBench and loses on OmniDocBench; choosing by dataset would fit the benchmark. Mac, 5 workers: 23 to 30 pages/min, peak 2.7 to 3.1 GB. The photo sets were not run (their images are on NakaNino).
+
+## Pleias-OCR v2.0.0 alone (not adopted)
+
+Pleias-OCR v2.0.0 (PleIAs, 2026-12-08, MIT; 28M parameters, 8.3M active on Latin print; ONNX on the CPU, their `pleias_ocr` Python package, 4 threads, furniture left out as by default). Mac, design pages, against Indra alone (NakaNino caches) and snow-ocr `main` (r18):
+
+| Set | Pleias alone | Indra alone | snow-ocr | Median page |
+|---|---|---|---|---|
+| OmniDocBench originals (85) | 0.9241 | 0.8912 | 0.9619 | 964 ms |
+| OmniDocBench held-out (175) | 0.9077 | 0.8634 | 0.9566 | 943 ms |
+| DocParsingBench A (195) | 0.8742 | 0.8756 | 0.9293 | 683 ms |
+| ParseBench A (227) | 0.8885 | 0.8992 | 0.9016 | |
+
+Pleias beats Indra on exam papers (0.957 / 0.959 against 0.792 / 0.674), books and academic papers, and loses on magazines, financial reports, SOPs and ParseBench simple text; scans 0.875 (Indra 0.871, snow-ocr 0.884), handwriting 4 pages 0.433 (snow-ocr 0.419). snow-ocr's fused reading is ahead of both on every set. Using it inside snow-ocr would mean porting its detector, router, recognizers and decoding from Python; no measured gain would pay for that now. Kept in mind as an MIT-licensed reader in Indra's size class.

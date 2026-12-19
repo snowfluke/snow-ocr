@@ -18,8 +18,8 @@ jobs:
         with:
           bun-version: 1.5.0
       - run: bun install --frozen-lockfile
-      - run: bunx tsc --noEmit -p .
-      - run: bunx tsc --noEmit -p playground
+      - run: bun check --no-script -p .
+      - run: bun check --no-script -p playground
       - run: bun playground/build.ts
       - run: bun run test
 

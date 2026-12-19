@@ -3095,3 +3095,18 @@ Pleias-OCR v2.0.0 (PleIAs, 2026-12-08, MIT; 28M parameters, 8.3M active on Latin
 | ParseBench A (227) | 0.8885 | 0.8992 | 0.9016 | |
 
 Pleias beats Indra on exam papers (0.957 / 0.959 against 0.792 / 0.674), books and academic papers, and loses on magazines, financial reports, SOPs and ParseBench simple text; scans 0.875 (Indra 0.871, snow-ocr 0.884), handwriting 4 pages 0.433 (snow-ocr 0.419). snow-ocr's fused reading is ahead of both on every set. Using it inside snow-ocr would mean porting its detector, router, recognizers and decoding from Python; no measured gain would pay for that now. Kept in mind as an MIT-licensed reader in Indra's size class.
+
+### Pleias-OCR in the pipeline: its line detector in place of Indra's (not adopted)
+
+Upper bound first (saved outputs, design pages): adding to snow-ocr's reading only the reference words it misses and Pleias prints would gain OmniDocBench +1.33, DocParsingBench A +1.00, ParseBench A +2.57 page-points (about +10.6 at the site's counts); adding every extra word Pleias prints loses -8.80, -7.87 and -0.22. Pleias prints no line confidence, so a line-level choice has no signal of its own.
+
+Detector seam (branch `pleias-det`, `SNOW_DETECTOR=pleias`): `detectLines` takes Pleias's boxes (its `detect_page` with non-text boxes removed by its router, from a local Python service) instead of Indra's, and Paddle's recognizer reads them; Indra keeps math, word breaks and every confidence gate. Pleias boxes are moved onto Indra's geometry by the median edge offsets of 8,151 lines matched at IoU 0.5 on the 85 originals, in Indra line heights: top -0.207, bottom +0.090, left -0.142, right +0.326 (1.295 times taller); 11,025 Pleias boxes against 10,610 Indra boxes. Mac, same branch with and without the switch:
+
+| Set | Indra detector | Pleias detector | Page-points | Better / worse (> 0.02) |
+|---|---|---|---|---|
+| OmniDocBench originals (85) | 0.9619 | 0.9608 | -0.09 | 4 / 5 |
+| OmniDocBench held-out (175) | 0.9566 | 0.9539 | -0.47 | 2 / 9 |
+| DocParsingBench A (195) | 0.9292 | 0.9220 | -1.41 (SOPs -0.98) | 7 / 21 |
+| ParseBench A (227) | 0.9015 | 0.8993 | -0.50 (scans -0.43) | 5 / 7 |
+
+About -5.4 at the site's page counts (OmniDocBench -0.56 x 747/260 = -1.6, DocParsingBench -1.41 x 390/195 = -2.8, ParseBench -0.50 x 420/227 = -0.9). Pages per minute fell from 26 to 44 to 20 to 34, part of it the PNG round trip to the service. Indra's detector stays; Pleias is not ported.

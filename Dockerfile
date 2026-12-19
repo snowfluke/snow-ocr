@@ -4,13 +4,13 @@
 # The image holds the model files, so the container downloads nothing at start.
 # The Indra weights in it are Datalab's, under a modified OpenRAIL-M license (README, "License").
 
-FROM oven/bun:1.4.2 AS deps
+FROM oven/bun:1.5.0 AS deps
 WORKDIR /app
 COPY package.json bun.lock ./
 # No install scripts: the only one, onnxruntime-node's, downloads the CUDA provider, which this CPU image does not use.
 RUN bun install --production --frozen-lockfile --ignore-scripts
 
-FROM oven/bun:1.4.2-slim AS runtime
+FROM oven/bun:1.5.0-slim AS runtime
 LABEL org.opencontainers.image.title="snow-ocr" \
       org.opencontainers.image.description="Images and PDFs to Markdown: ppu-paddle-ocr and ppu-indra-ocr fused per line. REST server on Bun." \
       org.opencontainers.image.source="https://github.com/snowfluke/snow-ocr" \
